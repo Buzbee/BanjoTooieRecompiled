@@ -76,6 +76,24 @@ index 33f79ab..23e881d 100644
          void trigger_texture_pack_update();
          void enable_texture_pack(const recomp::mods::ModContext& context, const recomp::mods::ModHandle& mod);
          void disable_texture_pack(const recomp::mods::ModHandle& mod);
+diff --git a/recompui/src/config/ui_config_option.cpp b/recompui/src/config/ui_config_option.cpp
+index 86428c9..06cd3b4 100644
+--- a/recompui/src/config/ui_config_option.cpp
++++ b/recompui/src/config/ui_config_option.cpp
+@@ -140,6 +140,13 @@ ConfigOptionEnum::ConfigOptionEnum(
+     for (uint32_t i = 0; i < enum_opt.options.size(); i++) {
+         radio->add_option(enum_opt.options[i].name);
+     }
++    // A long list (the Game tab's Warp To) wraps onto further lines at the row's width.
++    if (enum_opt.options.size() > 6) {
++        wrapper->set_align_items(AlignItems::FlexStart);
++        radio->set_flex_wrap(FlexWrap::Wrap);
++        radio->set_gap(12.0f);
++        radio->set_flex_grow(1.0f);
++    }
+ 
+     update_value();
+     update_enum_details();
 diff --git a/recompui/src/config/ui_config_page_controls.cpp b/recompui/src/config/ui_config_page_controls.cpp
 index f379a6f..a71606f 100644
 --- a/recompui/src/config/ui_config_page_controls.cpp
@@ -250,6 +268,20 @@ index dd8ff24..51bc9f4 100644
      void render_footer();
  
      bool should_show_mappings();
+diff --git a/recompui/src/elements/ui_radio.cpp b/recompui/src/elements/ui_radio.cpp
+index 7e5c18d..3981b01 100644
+--- a/recompui/src/elements/ui_radio.cpp
++++ b/recompui/src/elements/ui_radio.cpp
+@@ -19,6 +19,9 @@ namespace recompui {
+         set_padding_top(8.0f);
+         set_padding_bottom(8.0f - theme::border::width);
+         set_text_transform(TextTransform::Uppercase);
++        // A long list of choices must wrap between choices, never inside one.
++        set_white_space(WhiteSpace::Nowrap);
++        set_flex_shrink(0.0f);
+         set_height_auto();
+         set_opacity(1.0f);
+         hover_style.set_color(theme::color::WhiteA80);
 diff --git a/recompui/src/renderer/rt64_render_context.cpp b/recompui/src/renderer/rt64_render_context.cpp
 index a7954c7..a12db47 100644
 --- a/recompui/src/renderer/rt64_render_context.cpp
