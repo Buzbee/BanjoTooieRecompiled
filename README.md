@@ -118,10 +118,12 @@ port, resolve that yourself.
 ## Stereoscopic 3D
 
 **Settings → Graphics → Stereoscopic 3D** renders the world from two viewpoints:
-side by side, top and bottom, row or column interlaced, checkerboard, or
-red/cyan anaglyph. It is off by default. Separation, convergence, HUD depth,
-auto convergence with its comfort target, and two anti-ghosting controls appear
-once a mode is selected. MSAA is turned off while stereo is on, and GPU cost
+side by side, cross-eye (side by side with the eyes swapped, for free
+viewing), top and bottom, row or column interlaced, checkerboard, or red/cyan
+anaglyph. It is off by default. Separation, convergence, HUD depth, auto
+convergence with its comfort target, 3D Gamma (a brightness lift for the light
+glasses take away) and two anti-ghosting controls appear once a mode is
+selected. MSAA is turned off while stereo is on, and GPU cost
 roughly doubles.
 
 The renderer work is ported from

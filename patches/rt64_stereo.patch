@@ -21,10 +21,10 @@ index 79dfc38..6b7c073 100644
  build_vertex_shader( rt64 "src/shaders/Im3DVS.hlsl")
  build_pixel_shader(  rt64 "src/shaders/ComposePS.hlsl")
 diff --git a/src/common/rt64_user_configuration.cpp b/src/common/rt64_user_configuration.cpp
-index cc35442..877df87 100644
+index cc35442..3606f92 100644
 --- a/src/common/rt64_user_configuration.cpp
 +++ b/src/common/rt64_user_configuration.cpp
-@@ -29,6 +29,12 @@ namespace RT64 {
+@@ -29,6 +29,13 @@ namespace RT64 {
          j["hardwareResolve"] = cfg.hardwareResolve;
          j["idleWorkActive"] = cfg.idleWorkActive;
          j["developerMode"] = cfg.developerMode;
@@ -34,10 +34,11 @@ index cc35442..877df87 100644
 +        j["stereoHudDepth"] = cfg.stereoHudDepth;
 +        j["stereoGhostContrast"] = cfg.stereoGhostContrast;
 +        j["stereoGhostBlackFloor"] = cfg.stereoGhostBlackFloor;
++        j["stereoGamma"] = cfg.stereoGamma;
      }
  
      void from_json(const json &j, UserConfiguration &cfg) {
-@@ -52,6 +58,12 @@ namespace RT64 {
+@@ -52,6 +59,13 @@ namespace RT64 {
          cfg.hardwareResolve = j.value("hardwareResolve", defaultCfg.hardwareResolve);
          cfg.idleWorkActive = j.value("idleWorkActive", defaultCfg.idleWorkActive);
          cfg.developerMode = j.value("developerMode", defaultCfg.developerMode);
@@ -47,10 +48,11 @@ index cc35442..877df87 100644
 +        cfg.stereoHudDepth = j.value("stereoHudDepth", defaultCfg.stereoHudDepth);
 +        cfg.stereoGhostContrast = j.value("stereoGhostContrast", defaultCfg.stereoGhostContrast);
 +        cfg.stereoGhostBlackFloor = j.value("stereoGhostBlackFloor", defaultCfg.stereoGhostBlackFloor);
++        cfg.stereoGamma = j.value("stereoGamma", defaultCfg.stereoGamma);
      }
  
      template <typename T>
-@@ -83,6 +95,15 @@ namespace RT64 {
+@@ -83,6 +97,16 @@ namespace RT64 {
          hardwareResolve = HardwareResolve::Automatic;
          idleWorkActive = true;
          developerMode = false;
@@ -60,13 +62,14 @@ index cc35442..877df87 100644
 +        stereoHudDepth = 35;
 +        stereoGhostContrast = 100;
 +        stereoGhostBlackFloor = 0;
++        stereoGamma = 100;
 +        stereoAutoConvergence = 0;
 +        stereoConvergenceManual = 200;
 +        stereoComfortTarget = 0;
      }
  
      void UserConfiguration::validate() {
-@@ -97,6 +118,15 @@ namespace RT64 {
+@@ -97,6 +121,16 @@ namespace RT64 {
          clampEnum<RefreshRate>(refreshRate);
          clampEnum<InternalColorFormat>(internalColorFormat);
          clampEnum<HardwareResolve>(hardwareResolve);
@@ -79,14 +82,15 @@ index cc35442..877df87 100644
 +        stereoHudDepth = std::clamp<uint32_t>(stereoHudDepth, 0, 100);
 +        stereoGhostContrast = std::clamp<uint32_t>(stereoGhostContrast, 0, 100);
 +        stereoGhostBlackFloor = std::clamp<uint32_t>(stereoGhostBlackFloor, 0, 100);
++        stereoGamma = std::clamp<uint32_t>(stereoGamma, 100, 200);
          resolutionMultiplier = std::clamp<double>(resolutionMultiplier, 0.0f, ResolutionMultiplierLimit);
          downsampleMultiplier = std::clamp<int>(downsampleMultiplier, 1, ResolutionMultiplierLimit);
          aspectTarget = std::clamp<double>(aspectTarget, 0.1f, 100.0f);
 diff --git a/src/common/rt64_user_configuration.h b/src/common/rt64_user_configuration.h
-index 4857f22..d0a8bfb 100644
+index 4857f22..cf64048 100644
 --- a/src/common/rt64_user_configuration.h
 +++ b/src/common/rt64_user_configuration.h
-@@ -83,6 +83,18 @@ namespace RT64 {
+@@ -83,6 +83,20 @@ namespace RT64 {
              OptionCount
          };
  
@@ -99,13 +103,15 @@ index 4857f22..d0a8bfb 100644
 +            Checkerboard,
 +            Anaglyph,
 +            LeiaSR,
++            // Side by side with the eyes swapped, for cross-eye (X-view) free viewing.
++            CrossEye,
 +            OptionCount
 +        };
 +
          GraphicsAPI graphicsAPI;
          Resolution resolution;
          DisplayBuffering displayBuffering;
-@@ -102,6 +114,41 @@ namespace RT64 {
+@@ -102,6 +116,45 @@ namespace RT64 {
          HardwareResolve hardwareResolve;
          bool idleWorkActive;
          bool developerMode;
@@ -130,6 +136,10 @@ index 4857f22..d0a8bfb 100644
 +        // math entirely when they're both there.
 +        uint32_t stereoGhostContrast;
 +        uint32_t stereoGhostBlackFloor;
++        // The brightness lift the stereo modes present with, to make up for the
++        // light 3D glasses take away: the image goes out as in^(1/gamma).
++        //   stereoGamma: 100..200 (gamma times 100). 100 = off.
++        uint32_t stereoGamma;
 +        // The depth-driven convergence loop's inputs, pushed by the host each
 +        // frame rather than serialised (the saved state lives in the game's
 +        // own config). Non-zero while the user's Auto Convergence toggle is
@@ -147,7 +157,7 @@ index 4857f22..d0a8bfb 100644
  
          UserConfiguration();
          void validate();
-@@ -170,6 +217,17 @@ namespace RT64 {
+@@ -170,6 +223,18 @@ namespace RT64 {
          { UserConfiguration::HardwareResolve::Automatic, "Automatic" }
      });
  
@@ -159,14 +169,15 @@ index 4857f22..d0a8bfb 100644
 +        { UserConfiguration::StereoMode::ColumnInterlaced, "ColumnInterlaced" },
 +        { UserConfiguration::StereoMode::Checkerboard, "Checkerboard" },
 +        { UserConfiguration::StereoMode::Anaglyph, "Anaglyph" },
-+        { UserConfiguration::StereoMode::LeiaSR, "LeiaSR" }
++        { UserConfiguration::StereoMode::LeiaSR, "LeiaSR" },
++        { UserConfiguration::StereoMode::CrossEye, "CrossEye" }
 +    });
 +
      struct ConfigurationJSON {
          static bool read(UserConfiguration &cfg, std::istream &stream);
          static bool write(const UserConfiguration &cfg, std::ostream &stream);
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 7de5b69..d5eb14b 100644
+index 7de5b69..349c45d 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
 @@ -9,6 +9,10 @@
@@ -188,7 +199,7 @@ index 7de5b69..d5eb14b 100644
  
          presentThreadRunning = true;
          presentThread = new std::thread(&PresentQueue::threadLoop, this);
-@@ -344,14 +349,359 @@ namespace RT64 {
+@@ -344,14 +349,361 @@ namespace RT64 {
                  commandList->setFramebuffer(swapChainFramebuffer);
                  commandList->clearColor();
  
@@ -292,6 +303,7 @@ index 7de5b69..d5eb14b 100644
 +                        const auto &stereoCfg = ext.sharedResources->userConfig;
 +                        stereoParams.ghostContrast = float(stereoCfg.stereoGhostContrast) / 100.0f;
 +                        stereoParams.ghostBlackFloor = float(stereoCfg.stereoGhostBlackFloor) / 100.0f;
++                        stereoParams.stereoGamma = float(stereoCfg.stereoGamma) / 100.0f;
 +
 +#                   ifdef LEIASR_SUPPORTED
 +                        // LeiaSR weaving requires D3D12 and the SR Platform
@@ -542,6 +554,7 @@ index 7de5b69..d5eb14b 100644
 +                        // StereoRenderer on why both layers get it.
 +                        overlayParams.ghostContrast = float(ext.sharedResources->userConfig.stereoGhostContrast) / 100.0f;
 +                        overlayParams.ghostBlackFloor = float(ext.sharedResources->userConfig.stereoGhostBlackFloor) / 100.0f;
++                        overlayParams.stereoGamma = float(ext.sharedResources->userConfig.stereoGamma) / 100.0f;
 +                        stereoRenderer->render(overlayParams);
 +                    }
 +                    else {
@@ -2421,10 +2434,10 @@ index 0000000..7c8addb
 +}
 diff --git a/src/render/rt64_stereo_renderer.cpp b/src/render/rt64_stereo_renderer.cpp
 new file mode 100644
-index 0000000..bab7abe
+index 0000000..0bbc183
 --- /dev/null
 +++ b/src/render/rt64_stereo_renderer.cpp
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,148 @@
 +//
 +// RT64
 +//
@@ -2563,6 +2576,7 @@ index 0000000..bab7abe
 +        // exactly the high-contrast content that ghosts worst.
 +        pushConstants.ghostContrast = p.ghostContrast;
 +        pushConstants.ghostBlackFloor = p.ghostBlackFloor;
++        pushConstants.stereoGammaInv = (p.stereoGamma > 1.0f) ? (1.0f / p.stereoGamma) : 1.0f;
 +
 +        p.commandList->setPipeline(shader->pipeline.get());
 +        p.commandList->setGraphicsPipelineLayout(shader->pipelineLayout.get());
@@ -2574,10 +2588,10 @@ index 0000000..bab7abe
 +};
 diff --git a/src/render/rt64_stereo_renderer.h b/src/render/rt64_stereo_renderer.h
 new file mode 100644
-index 0000000..ab3d8eb
+index 0000000..e36fe35
 --- /dev/null
 +++ b/src/render/rt64_stereo_renderer.h
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,99 @@
 +//
 +// RT64
 +//
@@ -2668,6 +2682,8 @@ index 0000000..ab3d8eb
 +            // untouched image.
 +            float ghostContrast = 1.0f;
 +            float ghostBlackFloor = 0.0f;
++            // The brightness lift (UserConfiguration::stereoGamma); 1 is off.
++            float stereoGamma = 1.0f;
 +        };
 +
 +        StereoRenderer();
@@ -2699,10 +2715,10 @@ index cd8004d..0a28d8a 100644
  
 diff --git a/src/shaders/StereoComposePS.hlsl b/src/shaders/StereoComposePS.hlsl
 new file mode 100644
-index 0000000..1e6febe
+index 0000000..9094ca5
 --- /dev/null
 +++ b/src/shaders/StereoComposePS.hlsl
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,177 @@
 +//
 +// RT64
 +//
@@ -2773,10 +2789,16 @@ index 0000000..1e6febe
 +// result as one remap over the finished composite — which matters, because a
 +// bright HUD over a dark scene is the content that ghosts worst.
 +float3 GhostReduce(float3 c) {
-+    if ((gConstants.ghostContrast >= 1.0f) && (gConstants.ghostBlackFloor <= 0.0f)) {
++    const bool lift = gConstants.stereoGammaInv < 0.9999f;
++    if ((gConstants.ghostContrast >= 1.0f) && (gConstants.ghostBlackFloor <= 0.0f) && !lift) {
 +        return c;
 +    }
 +    float3 v = saturate(c);
++    // The 3D gamma lift, to make up for the light 3D glasses take away. A power
++    // curve keeps 0 at 0 and 1 at 1, so it only brightens midtones and shadows.
++    if (lift) {
++        v = pow(v, gConstants.stereoGammaInv);
++    }
 +    v = (v - 0.5f) * gConstants.ghostContrast + 0.5f;
 +    v = v * (1.0f - gConstants.ghostBlackFloor) + gConstants.ghostBlackFloor;
 +    return saturate(v);
@@ -2797,6 +2819,14 @@ index 0000000..1e6febe
 +        } else {
 +            rightSampleUv = float2((uv.x - 0.5f) * 2.0f, uv.y);
 +            useRight = true;
++        }
++        break;
++    case 8: // Cross-eye (X-view): Side-by-Side with the eyes swapped.
++        if (uv.x < 0.5f) {
++            rightSampleUv = float2(uv.x * 2.0f, uv.y);
++            useRight = true;
++        } else {
++            leftSampleUv = float2((uv.x - 0.5f) * 2.0f, uv.y);
 +        }
 +        break;
 +    case 2: // Top-and-Bottom: y in [0, 0.5) -> left, y in [0.5, 1] -> right.
@@ -2868,10 +2898,10 @@ index 0000000..1e6febe
 +}
 diff --git a/src/shared/rt64_stereo_compose.h b/src/shared/rt64_stereo_compose.h
 new file mode 100644
-index 0000000..872f68c
+index 0000000..a9aba00
 --- /dev/null
 +++ b/src/shared/rt64_stereo_compose.h
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,57 @@
 +//
 +// RT64
 +//
@@ -2919,6 +2949,12 @@ index 0000000..872f68c
 +        // constant buffer size is unchanged.
 +        float ghostContrast;      // offset 40
 +        float ghostBlackFloor;    // offset 44 — closes the 48-byte chunk
++        // 1 / the stereo gamma lift (1.0 = off): the image goes out as in^stereoGammaInv.
++        float stereoGammaInv;     // offset 48
++        // Pads the buffer out to a whole 16-byte chunk (64 bytes).
++        float _pad1;              // offset 52
++        float _pad2;              // offset 56
++        float _pad3;              // offset 60
 +    };
 +#ifdef HLSL_CPU
 +};

@@ -25,6 +25,7 @@ namespace {
         const char *const comfort_target = "stereo_comfort_target";
         const char *const ghost_contrast = "stereo_ghost_contrast";
         const char *const ghost_black_floor = "stereo_ghost_black_floor";
+        const char *const gamma = "stereo_gamma";
     }
 
     // Written by the config callbacks, read by the game thread's culling hook.
@@ -62,7 +63,8 @@ void tooie::stereo::push_config_to_renderer() {
         option_value<bool>(config, keys::auto_convergence),
         comfort_biased,
         whole_number(config, keys::ghost_contrast),
-        whole_number(config, keys::ghost_black_floor));
+        whole_number(config, keys::ghost_black_floor),
+        static_cast<uint32_t>(std::clamp(std::lround(option_value<double>(config, keys::gamma) * 100.0), 100L, 200L)));
 }
 
 float tooie::stereo::frustum_margin() {
@@ -78,6 +80,7 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
         {StereoMode::ColumnInterlaced, "ColumnInterlaced", "ColInt"},
         {StereoMode::Checkerboard, "Checkerboard", "Checker"},
         {StereoMode::Anaglyph, "Anaglyph", "Anaglyph"},
+        {StereoMode::CrossEye, "CrossEye", "Cross-eye"},
     };
     config.add_enum_option(
         keys::mode,
@@ -85,7 +88,8 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
         "Renders the world from two viewpoints and packs them into a single frame for stereo-capable displays."
         "<br /><br /><recomp-color primary>SbS</recomp-color> and <recomp-color primary>TaB</recomp-color> are for 3D TVs, VR injectors and AR glasses. "
         "<recomp-color primary>RowInt</recomp-color>, <recomp-color primary>ColInt</recomp-color> and <recomp-color primary>Checker</recomp-color> alternate the eyes per row, column or pixel cell for passive 3D displays, and work best at the display's native resolution. "
-        "<recomp-color primary>Anaglyph</recomp-color> is for red/cyan glasses."
+        "<recomp-color primary>Anaglyph</recomp-color> is for red/cyan glasses. "
+        "<recomp-color primary>Cross-eye</recomp-color> is side by side with the eyes swapped, for free viewing by crossing your eyes (X-view)."
         "<br /><br />Stereo rendering roughly doubles GPU cost. MSAA is turned off while stereo is on.",
         mode_options,
         StereoMode::Off
@@ -133,9 +137,15 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
         "Raises the black level, leaving white alone. Displays that cancel crosstalk themselves (some autostereoscopic panels) subtract part of the opposite eye, which drives dark pixels below zero where they clip — and the clipped part is what you still see as a ghost. Lifting the floor gives that subtraction room to work. Costs black level rather than contrast, and only helps on displays that actually cancel. <recomp-color primary>0</recomp-color> is off; try <recomp-color primary>2</recomp-color>–<recomp-color primary>5</recomp-color>, blacks go grey fast above that.",
         0, 20, 1, 0, false, 0
     );
+    config.add_number_option(
+        keys::gamma,
+        "3D Gamma",
+        "Brightens the picture to make up for the light 3D glasses take away. <recomp-color primary>1.00</recomp-color> is off; around <recomp-color primary>1.20</recomp-color> to <recomp-color primary>1.30</recomp-color> suits most passive displays. Black and white stay as they are.",
+        1.0, 2.0, 0.05, 2, false, 1.0
+    );
     static const char *const mode_dependents[] = {
         keys::separation, keys::convergence, keys::hud_depth, keys::auto_convergence,
-        keys::comfort_target, keys::ghost_contrast, keys::ghost_black_floor
+        keys::comfort_target, keys::ghost_contrast, keys::ghost_black_floor, keys::gamma
     };
     for (const char *dependent : mode_dependents) {
         config.add_option_hidden_dependency(dependent, keys::mode, StereoMode::Off);
@@ -152,7 +162,7 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
     };
     static const char *const all_options[] = {
         keys::mode, keys::separation, keys::convergence, keys::hud_depth, keys::auto_convergence,
-        keys::comfort_target, keys::ghost_contrast, keys::ghost_black_floor
+        keys::comfort_target, keys::ghost_contrast, keys::ghost_black_floor, keys::gamma
     };
     for (const char *key : all_options) {
         config.add_option_change_callback(key, on_change);
