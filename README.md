@@ -126,6 +126,13 @@ glasses take away) and two anti-ghosting controls appear once a mode is
 selected. MSAA is turned off while stereo is on, and GPU cost
 roughly doubles.
 
+**Leia SR** (Windows, D3D12) weaves the two views for a Leia Simulated Reality
+display. The SR SDK lives in a small `tooie_leia_sr.dll` (built from
+`src/leia/` and `lib/SR-lib`, shipped next to the executable) that RT64 loads at
+run time, so the game itself carries no SDK dependency. It needs the SR Platform
+installed; without it, or without the DLL, the mode shows plain side by side.
+Choose the D3D12 graphics API for it. Not tested on an SR panel.
+
 The renderer work is ported from
 [oneup03/BanjoRecomp3D](https://github.com/oneup03/BanjoRecomp3D) and its
 [rt64](https://github.com/oneup03/rt64),
