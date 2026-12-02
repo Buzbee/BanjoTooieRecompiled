@@ -53,6 +53,7 @@
 #include "librecomp/rsp.hpp"
 
 #include "funcs.h"
+#include "game_options.hpp"
 #include "register_overlays.hpp"
 #include "rom_decompression.hpp"
 #include "stereo.hpp"
@@ -407,11 +408,13 @@ void initialize_config() {
     tooie::stereo::add_graphics_options(graphics_config);
     recompui::config::create_controls_tab();
     recompui::config::create_sound_tab();
+    tooie::game::create_config_tab();
     recompui::config::create_mods_tab();
     recompui::config::finalize();
 
     // Hand the saved stereo settings to the renderer before the first frame.
     tooie::stereo::push_config_to_renderer();
+    tooie::game::load_saved_options();
 }
 
 // The launcher wallpaper.
@@ -689,6 +692,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "[tooie] step ui_exports\n"); std::fflush(stderr);
 
     tooie::register_overlays();
+    tooie::register_patches();
     std::fprintf(stderr, "[tooie] step overlays\n"); std::fflush(stderr);
 
     recompinput::players::set_single_player_mode(true);

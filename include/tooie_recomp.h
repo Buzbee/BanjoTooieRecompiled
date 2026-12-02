@@ -9,6 +9,20 @@
 
 #include "recomp.h"
 
+// Calls a guest patch function (RecompiledPatches/, game_patches/) from a
+// hook's text with two arguments, every register of the hooked function kept
+// as it was: the patch follows the MIPS calling convention, which lets it
+// change the temporaries the hooked function may still hold. It declares the
+// patch function itself, so a new hook does not change this header.
+#define TOOIE_GUEST_CALL(fn, a0, a1) do { \
+    extern void fn(uint8_t*, recomp_context*); \
+    recomp_context tooie_saved_ = *ctx; \
+    ctx->r4 = (a0); \
+    ctx->r5 = (a1); \
+    fn(rdram, ctx); \
+    *ctx = tooie_saved_; \
+} while (0)
+
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -9604,6 +9604,7 @@ L_800A7D78:
 RECOMP_FUNC void func_800A7D84(uint8_t* rdram, recomp_context* ctx) {
     uint64_t hi = 0, lo = 0, result = 0;
     int c1cs = 0;
+    TOOIE_GUEST_CALL(tooie_game_tick, 0, 0);
     // 0x800A7D84: addiu       $sp, $sp, -0x20
     ctx->r29 = ADD32(ctx->r29, -0X20);
     // 0x800A7D88: sw          $ra, 0x14($sp)

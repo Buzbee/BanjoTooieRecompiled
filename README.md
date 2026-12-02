@@ -22,6 +22,7 @@ widescreen, high refresh rates, and an in-game settings menu.
 * [System Requirements](#system-requirements)
 * [Dependencies](#dependencies)
 * [Stereoscopic 3D](#stereoscopic-3d)
+* [Game Options](#game-options)
 * [Building](#building)
 * [Running](#running)
 * [Releases](#releases)
@@ -136,6 +137,42 @@ The renderer work is ported from
 * The game's frustum culling is widened slightly while stereo is on.
 * Banjo-Kazooie's game-code patches (HUD tagging, particles, level of detail)
   are not ported, so some Tooie effects may sit at an odd depth.
+
+## Game Options
+
+**Settings → Game** holds gameplay options ported from
+[oneup03/Tooie3D](https://github.com/oneup03/Tooie3D). All default to off, and
+with everything off the game plays as before.
+
+* **Text Speed**: dialogue at 2x, 4x, or a whole page at once.
+* **Talon Trot** toggle (press Z to start and stop) and a **Quiet Talon Trot**.
+* **Analog Camera**: the right stick turns the camera or, on *Free*, orbits it
+  around Banjo (hold R to go back to the game's camera); it also aims in first
+  person, the Egg Aim and the Breegull Blaster. **Invert** options for the
+  third-person camera and the first-person aim, a **Breegull Blaster**
+  *Strafe* scheme, and **Gyro Aim** (percent of the controller's turn). While
+  Analog Camera is on the right stick no longer presses the C buttons, so bind
+  C-Up (first person) to another input.
+* **Warp To** a level or area (a one-shot: choose `-` and the place again to
+  warp again), **Infinite Eggs / Feathers / Glowbos / Ice Keys**, **All Moves
+  Learned**, **Stop 'n' Swop Eggs** and the eleven **Cheato codes**.
+* Pressing START skips the boot logos, and attract-mode demos play at the pace
+  they were recorded at (always on).
+
+Not ported: the **Language** option (it needs the European ROM), the draw
+distance options, and Tooie3D's 3DS-specific stereo work (gun convergence,
+crosshair depth, aiming eye, first-person model convergence, shadows), which
+depends on that port's renderer.
+
+These are small C programs for the game's own CPU (`game_patches/`), compiled
+against the decomp's headers and recompiled by N64Recomp into
+`RecompiledPatches/`, which is committed: building the game does not need them
+rebuilt. After changing `game_patches/` run `tools/build_patches.py` (see its
+header for the one-off setup; no ROM is needed). Two places in the game call
+into them, hooks listed in `banjotooie.us.toml` and already applied to the
+committed `RecompiledFuncs/`. The camera and aiming patches derive from
+[Banjo Re-Tooie](https://github.com/Locme/Banjo-ReTooie)'s free camera (GPL-3.0)
+through Tooie3D.
 
 ## Building
 
@@ -342,7 +379,10 @@ BanjoTooieRecomp/
 ├── cmake_configure.bat     re-run CMake configure (file(GLOB))
 ├── msvc_env_use.bat        sources the cached environment
 │
-├── src/                    the port: front-end, overlay subsystem, hooks
+├── src/                    the port: front-end, overlay subsystem, hooks, Game tab
+├── game_patches/           C patches for the game (options), see Game Options
+├── RecompiledPatches/      their recompiled output (generated, committed)
+├── TooieSyms/              the decomp's symbol dumps the patches are built against
 │   ├── main.cpp            SDL2/RT64 front-end and the launcher menu
 │   ├── recomp_api.cpp      syscall dispatch, overlay registration, RT64 metadata
 │   ├── register_overlays.cpp
@@ -477,4 +517,6 @@ terms for it. If you intend to redistribute this project, replace that font.
 * The [Banjo-Tooie decompilation](https://github.com/Mr-Wiseguy/banjo-tooie)
   project, whose committed symbol and relocation tables are used to drive the
   recompiler.
+* [oneup03/Tooie3D](https://github.com/oneup03/Tooie3D) — the game options
+  and their patches.
 * PromptFont by Yukari "Shinmera" Hafner.

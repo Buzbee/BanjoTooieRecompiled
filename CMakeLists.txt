@@ -100,6 +100,34 @@ file(GLOB FUNC_C_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.c)
 file(GLOB FUNC_CXX_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.cpp)
 target_sources(RecompiledFuncs PRIVATE ${FUNC_C_SOURCES} ${FUNC_CXX_SOURCES})
 
+# --- RecompiledPatches ------------------------------------------------------
+# The game-option patches (game_patches/*.c, cheats, camera, aiming, ...),
+# recompiled to host C by tools/build_patches.py. Kept apart from RecompiledFuncs
+# because both define a funcs.h, and patches_strong.h (included by patches.c) makes these definitions
+# the strong ones over the game's weak originals.
+add_library(RecompiledPatches STATIC
+    ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches.c
+    ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches_bin.c
+    ${CMAKE_SOURCE_DIR}/game_patches/register_patches.cpp
+)
+
+target_compile_options(RecompiledPatches PRIVATE
+    -fno-strict-aliasing
+    -Wno-unused-variable
+    -Wno-implicit-function-declaration
+    -falign-functions=16
+)
+
+target_include_directories(RecompiledPatches BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/RecompiledPatches
+)
+target_include_directories(RecompiledPatches PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${N64MODERNRUNTIME_DIR}/ultramodern/include
+    ${N64MODERNRUNTIME_DIR}/librecomp/include
+    ${N64MODERNRUNTIME_DIR}/N64Recomp/include
+)
+
 # --- Main executable --------------------------------------------------------
 add_executable(BanjoTooieRecompiled)
 
@@ -108,6 +136,7 @@ set(SOURCES
     ${CMAKE_SOURCE_DIR}/src/recomp_api.cpp
     ${CMAKE_SOURCE_DIR}/src/register_overlays.cpp
     ${CMAKE_SOURCE_DIR}/src/rom_decompression.cpp
+    ${CMAKE_SOURCE_DIR}/src/game_options.cpp
     ${CMAKE_SOURCE_DIR}/src/stereo.cpp
     ${CMAKE_SOURCE_DIR}/rsp/n_aspMain.cpp
     # Banjo-Tooie is a CIC-NUS-6105 cartridge: the PIF challenge/response
@@ -290,7 +319,15 @@ set(RECOMP_FRONTEND_N64MODERNRUNTIME_PATH ${N64MODERNRUNTIME_DIR})
 set(RECOMP_FRONTEND_RT64_PATH ${RT64_DIR})
 add_subdirectory(${RECOMPFRONTEND_DIR} ${CMAKE_BINARY_DIR}/RecompFrontend)
 
+# The two libraries call into each other (the game's tick hook calls a patch; a
+# patch calls the game), so on linkers that are order sensitive each must be
+# able to see the other.
+set_target_properties(RecompiledFuncs RecompiledPatches PROPERTIES LINK_INTERFACE_MULTIPLICITY 3)
+target_link_libraries(RecompiledPatches PUBLIC RecompiledFuncs)
+target_link_libraries(RecompiledFuncs PUBLIC RecompiledPatches)
+
 target_link_libraries(BanjoTooieRecompiled PRIVATE
+    RecompiledPatches
     RecompiledFuncs
     recompui
     recompinput
