@@ -144,7 +144,6 @@ void tooie::game::create_config_tab() {
     add_bool("tooie_inf_eggs", TOOIE_OPT_INF_EGGS, "Infinite Eggs", "Keeps every egg type full.");
     add_bool("tooie_inf_feathers", TOOIE_OPT_INF_FEATHERS, "Infinite Feathers", "Keeps the red and gold feathers full.");
     add_bool("tooie_inf_glowbos", TOOIE_OPT_INF_GLOWBOS, "Infinite Glowbos", "Keeps the Glowbo count full.");
-    add_bool("tooie_inf_ice_keys", TOOIE_OPT_INF_ICE_KEYS, "Infinite Ice Keys", "Keeps ice keys in stock.");
     add_bool("tooie_all_moves", TOOIE_OPT_ALL_MOVES, "All Moves Learned",
         "Every move counts as learned. The save file keeps its own record.");
     add_bool("tooie_stop_n_swop", TOOIE_OPT_STOP_N_SWOP, "Stop 'n' Swop Eggs",

@@ -5,7 +5,7 @@ extern "C" {
 #endif
 
 void analog_stick_0000011C(uint8_t* rdram, recomp_context* ctx);
-void flag_get_raw_00000914(uint8_t* rdram, recomp_context* ctx);
+void flag_get_raw_00000890(uint8_t* rdram, recomp_context* ctx);
 void func_808000B4_baeggaim(uint8_t* rdram, recomp_context* ctx);
 void tooie_aim_stick(uint8_t* rdram, recomp_context* ctx);
 void func_80804848_bsfirstp(uint8_t* rdram, recomp_context* ctx);

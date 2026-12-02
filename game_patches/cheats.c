@@ -25,7 +25,6 @@ typedef struct {
 static const s8 eggs[] = { 0, 1, 2, 3, 4, 5, -1 };     // blue, fire, ice, grenade, clockwork, mine
 static const s8 feathers[] = { 6, 7, -1 };             // red, gold
 static const s8 glowbos[] = { 8, -1 };
-static const s8 ice_keys[] = { 19, -1 };
 
 static u16 cap_saved[ITEM_CAP_COUNT];   // the game's cap while ours is in place
 static u8 cap_lifted[ITEM_CAP_COUNT];
@@ -88,7 +87,6 @@ void tooie_cheats_tick(void) {
         items(eggs, tooie_option(TOOIE_OPT_INF_EGGS));
         items(feathers, tooie_option(TOOIE_OPT_INF_FEATHERS));
         items(glowbos, tooie_option(TOOIE_OPT_INF_GLOWBOS));
-        items(ice_keys, tooie_option(TOOIE_OPT_INF_ICE_KEYS));
     }
     if (!tooie_in_save()) {
         return;

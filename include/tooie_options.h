@@ -27,7 +27,7 @@ enum TooieOption {
     TOOIE_OPT_INF_EGGS,
     TOOIE_OPT_INF_FEATHERS,
     TOOIE_OPT_INF_GLOWBOS,
-    TOOIE_OPT_INF_ICE_KEYS,
+    TOOIE_OPT_INF_ICE_KEYS,     // unused (the row was dropped); kept so the ids stay put
     TOOIE_OPT_ALL_MOVES,        // every move counts as learned (the save keeps its own)
     TOOIE_OPT_STOP_N_SWOP,      // the blue and pink mystery eggs as if from Banjo-Kazooie
     // Distances (patches/distance.c), for speed: 0 the game's own.

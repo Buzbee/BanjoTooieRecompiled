@@ -167,7 +167,7 @@ with everything off the game plays as before.
   of your own bindings. Turn the Talon Trot toggle on with this camera: L / Home
   then starts the trot (as Z + C-Left) and stops it.
 * **Warp To** a level or area (a one-shot: choose `-` and the place again to
-  warp again), **Infinite Eggs / Feathers / Glowbos / Ice Keys**, **All Moves
+  warp again), **Infinite Eggs / Feathers / Glowbos**, **All Moves
   Learned**, **Stop 'n' Swop Eggs** and the eleven **Cheato codes**.
 * Pressing START skips the boot logos, and attract-mode demos play at the pace
   they were recorded at (always on).
