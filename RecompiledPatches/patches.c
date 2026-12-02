@@ -1,5 +1,4 @@
 #include "recomp.h"
-#include "patches_strong.h"
 #include "funcs.h"
 
 extern uint32_t builtin_base_event_index;
@@ -169,7 +168,7 @@ L_8080193C:
     // 0x80801958: jal         0x80000000
     // 0x8080195C: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
-    bitfield_get_bit(rdram, ctx);
+    func_800D9E60(rdram, ctx);
         goto after_0;
     // 0x8080195C: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
@@ -204,7 +203,7 @@ L_80801968:
     // 0x80801988: jal         0x80000000
     // 0x8080198C: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
-    bitfield_get_bit(rdram, ctx);
+    func_800D9E60(rdram, ctx);
         goto after_1;
     // 0x8080198C: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
@@ -239,7 +238,7 @@ L_80801998:
     // 0x808019B8: jal         0x80000000
     // 0x808019BC: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
-    bitfield_get_bit(rdram, ctx);
+    func_800D9E60(rdram, ctx);
         goto after_2;
     // 0x808019BC: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
@@ -272,7 +271,7 @@ L_808019C8:
     // 0x808019E4: jal         0x80000000
     // 0x808019E8: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
-    bitfield_get_bit(rdram, ctx);
+    func_800D9E60(rdram, ctx);
         goto after_3;
     // 0x808019E8: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
@@ -305,7 +304,7 @@ L_808019F4:
     // 0x80801A10: jal         0x80000000
     // 0x80801A14: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
-    bitfield_get_bit(rdram, ctx);
+    func_800D9E60(rdram, ctx);
         goto after_4;
     // 0x80801A14: or          $a0, $at, $zero
     ctx->r4 = ctx->r1 | 0;
@@ -438,7 +437,7 @@ RECOMP_FUNC void func_808000B4_baeggaim(uint8_t* rdram, recomp_context* ctx) {
     // 0x80801DDC: jal         0x80000000
     // 0x80801DE0: addiu       $a1, $zero, 0x2E
     ctx->r5 = ADD32(0, 0X2E);
-    baflag_isTrue(rdram, ctx);
+    func_80095738(rdram, ctx);
         goto after_2;
     // 0x80801DE0: addiu       $a1, $zero, 0x2E
     ctx->r5 = ADD32(0, 0X2E);
@@ -465,7 +464,7 @@ L_80801DEC:
     // 0x80801DF8: jal         0x80000000
     // 0x80801DFC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_4;
     // 0x80801DFC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -477,7 +476,7 @@ L_80801DEC:
     // 0x80801E04: jal         0x80000000
     // 0x80801E08: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_5;
     // 0x80801E08: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -557,7 +556,7 @@ L_80801E5C:
     // 0x80801E5C: jal         0x80000000
     // 0x80801E60: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_7;
     // 0x80801E60: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -581,7 +580,7 @@ L_80801E5C:
     // 0x80801E74: jal         0x80000000
     // 0x80801E78: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_8;
     // 0x80801E78: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -1127,7 +1126,7 @@ L_8080208C:
     // 0x808020EC: jal         0x80000000
     // 0x808020F0: addiu       $a1, $zero, 0x3A
     ctx->r5 = ADD32(0, 0X3A);
-    baflag_isTrue(rdram, ctx);
+    func_80095738(rdram, ctx);
         goto after_21;
     // 0x808020F0: addiu       $a1, $zero, 0x3A
     ctx->r5 = ADD32(0, 0X3A);
@@ -1199,7 +1198,7 @@ L_8080212C:
     // 0x80802138: jal         0x80000000
     // 0x8080213C: addiu       $a1, $zero, 0x3A
     ctx->r5 = ADD32(0, 0X3A);
-    baflag_isTrue(rdram, ctx);
+    func_80095738(rdram, ctx);
         goto after_24;
     // 0x8080213C: addiu       $a1, $zero, 0x3A
     ctx->r5 = ADD32(0, 0X3A);
@@ -1355,7 +1354,7 @@ L_808021D8:
     // 0x808021D8: jal         0x80000000
     // 0x808021DC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_25;
     // 0x808021DC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -1391,7 +1390,7 @@ L_808021FC:
     // 0x808021FC: jal         0x80000000
     // 0x80802200: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_26;
     // 0x80802200: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2034,7 +2033,7 @@ L_80802454:
     // 0x80802454: jal         0x80000000
     // 0x80802458: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_2;
     // 0x80802458: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2046,7 +2045,7 @@ L_80802454:
     // 0x80802460: jal         0x80000000
     // 0x80802464: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_3;
     // 0x80802464: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2139,7 +2138,7 @@ L_80802470:
     // 0x808024CC: jal         0x80000000
     // 0x808024D0: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_7;
     // 0x808024D0: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2151,7 +2150,7 @@ L_80802470:
     // 0x808024D8: jal         0x80000000
     // 0x808024DC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_8;
     // 0x808024DC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2207,7 +2206,7 @@ L_80802500:
     // 0x80802508: jal         0x80000000
     // 0x8080250C: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_9;
     // 0x8080250C: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2219,7 +2218,7 @@ L_80802500:
     // 0x80802514: jal         0x80000000
     // 0x80802518: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_10;
     // 0x80802518: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2242,7 +2241,7 @@ L_80802528:
     // 0x80802528: jal         0x80000000
     // 0x8080252C: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_11;
     // 0x8080252C: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2254,7 +2253,7 @@ L_80802528:
     // 0x80802534: jal         0x80000000
     // 0x80802538: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_12;
     // 0x80802538: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2291,7 +2290,7 @@ L_8080254C:
     // 0x80802558: jal         0x80000000
     // 0x8080255C: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_14;
     // 0x8080255C: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2303,7 +2302,7 @@ L_8080254C:
     // 0x80802564: jal         0x80000000
     // 0x80802568: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_15;
     // 0x80802568: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2601,7 +2600,7 @@ L_80802690:
     // 0x808026A8: jal         0x80000000
     // 0x808026AC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    yaw_get(rdram, ctx);
+    func_8009C984(rdram, ctx);
         goto after_22;
     // 0x808026AC: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -2631,7 +2630,7 @@ L_80802690:
     // 0x808026C4: jal         0x80000000
     // 0x808026C8: or          $a1, $s1, $zero
     ctx->r5 = ctx->r17 | 0;
-    yaw_setIdeal(rdram, ctx);
+    func_8009C914(rdram, ctx);
         goto after_24;
     // 0x808026C8: or          $a1, $s1, $zero
     ctx->r5 = ctx->r17 | 0;
@@ -2641,7 +2640,7 @@ L_80802690:
     // 0x808026D0: jal         0x80000000
     // 0x808026D4: or          $a1, $s1, $zero
     ctx->r5 = ctx->r17 | 0;
-    yaw_set(rdram, ctx);
+    func_8009C944(rdram, ctx);
         goto after_25;
     // 0x808026D4: or          $a1, $s1, $zero
     ctx->r5 = ctx->r17 | 0;
@@ -3150,7 +3149,7 @@ L_80802848:
     // 0x80802868: jal         0x80000000
     // 0x8080286C: or          $a0, $s1, $zero
     ctx->r4 = ctx->r17 | 0;
-    bainput_func_80097B4C(rdram, ctx);
+    func_80097B4C(rdram, ctx);
         goto after_5;
     // 0x8080286C: or          $a0, $s1, $zero
     ctx->r4 = ctx->r17 | 0;
@@ -3376,7 +3375,7 @@ L_80802960:
     // 0x80802980: jal         0x80000000
     // 0x80802984: or          $a0, $s1, $zero
     ctx->r4 = ctx->r17 | 0;
-    bainput_should_rotate_camera_left(rdram, ctx);
+    func_80097B70(rdram, ctx);
         goto after_14;
     // 0x80802984: or          $a0, $s1, $zero
     ctx->r4 = ctx->r17 | 0;
@@ -3409,7 +3408,7 @@ L_808029A4:
     // 0x808029A4: jal         0x80000000
     // 0x808029A8: or          $a0, $s1, $zero
     ctx->r4 = ctx->r17 | 0;
-    bainput_should_rotate_camera_right(rdram, ctx);
+    func_80097B94(rdram, ctx);
         goto after_16;
     // 0x808029A8: or          $a0, $s1, $zero
     ctx->r4 = ctx->r17 | 0;
@@ -3550,7 +3549,7 @@ RECOMP_FUNC void func_808002A4_bafpctrl(uint8_t* rdram, recomp_context* ctx) {
     // 0x80802A2C: jal         0x80000000
     // 0x80802A30: addiu       $a1, $zero, 0x25
     ctx->r5 = ADD32(0, 0X25);
-    baflag_isTrue(rdram, ctx);
+    func_80095738(rdram, ctx);
         goto after_4;
     // 0x80802A30: addiu       $a1, $zero, 0x25
     ctx->r5 = ADD32(0, 0X25);
@@ -3600,7 +3599,7 @@ RECOMP_FUNC void func_808002A4_bafpctrl(uint8_t* rdram, recomp_context* ctx) {
     // 0x80802A60: jal         0x80000000
     // 0x80802A64: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getY(rdram, ctx);
+    func_8009EF34(rdram, ctx);
         goto after_8;
     // 0x80802A64: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -3612,7 +3611,7 @@ RECOMP_FUNC void func_808002A4_bafpctrl(uint8_t* rdram, recomp_context* ctx) {
     // 0x80802A6C: jal         0x80000000
     // 0x80802A70: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    bastick_getX(rdram, ctx);
+    func_8009EF28(rdram, ctx);
         goto after_9;
     // 0x80802A70: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -4010,7 +4009,7 @@ L_80802C00:
     // 0x80802C2C: jal         0x80000000
     // 0x80802C30: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
-    yaw_setIdeal(rdram, ctx);
+    func_8009C914(rdram, ctx);
         goto after_17;
     // 0x80802C30: or          $a0, $s0, $zero
     ctx->r4 = ctx->r16 | 0;
@@ -13985,7 +13984,7 @@ L_80805058:
     // 0x80805060: jal         0x80000000
     // 0x80805064: addiu       $a2, $zero, 0x0
     ctx->r6 = ADD32(0, 0X0);
-    bainput_enable(rdram, ctx);
+    func_80098140(rdram, ctx);
         goto after_2;
     // 0x80805064: addiu       $a2, $zero, 0x0
     ctx->r6 = ADD32(0, 0X0);
@@ -14108,7 +14107,7 @@ L_808050B4:
     // 0x80805100: jal         0x80000000
     // 0x80805104: addiu       $a1, $zero, 0x1
     ctx->r5 = ADD32(0, 0X1);
-    bakey_released(rdram, ctx);
+    func_80091A30(rdram, ctx);
         goto after_4;
     // 0x80805104: addiu       $a1, $zero, 0x1
     ctx->r5 = ADD32(0, 0X1);
@@ -14148,7 +14147,7 @@ L_80805128:
     // 0x8080512C: jal         0x80000000
     // 0x80805130: addiu       $a1, $zero, 0x1
     ctx->r5 = ADD32(0, 0X1);
-    bakey_pressed(rdram, ctx);
+    func_80091A58(rdram, ctx);
         goto after_5;
     // 0x80805130: addiu       $a1, $zero, 0x1
     ctx->r5 = ADD32(0, 0X1);
@@ -14257,7 +14256,7 @@ L_808051AC:
     // 0x808051B0: jal         0x80000000
     // 0x808051B4: addiu       $a1, $zero, 0x1
     ctx->r5 = ADD32(0, 0X1);
-    bakey_released(rdram, ctx);
+    func_80091A30(rdram, ctx);
         goto after_2;
     // 0x808051B4: addiu       $a1, $zero, 0x1
     ctx->r5 = ADD32(0, 0X1);

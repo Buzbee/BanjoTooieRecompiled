@@ -101,11 +101,17 @@ file(GLOB FUNC_CXX_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.cpp)
 target_sources(RecompiledFuncs PRIVATE ${FUNC_C_SOURCES} ${FUNC_CXX_SOURCES})
 
 # --- RecompiledPatches ------------------------------------------------------
-# The game-option patches (game_patches/*.c, cheats, camera, aiming, ...),
+# The game-option patches (game_patches/*.c: cheats, camera, aiming, ...),
 # recompiled to host C by tools/build_patches.py. Kept apart from RecompiledFuncs
-# because both define a funcs.h, and patches_strong.h (included by patches.c) makes these definitions
-# the strong ones over the game's weak originals.
-add_library(RecompiledPatches STATIC
+# because both define a funcs.h.
+#
+# They replace functions that RecompiledFuncs also defines (the game's direct
+# calls must reach the patched version). RECOMP_FUNC makes every function a
+# weak/COMDAT definition, so whichever object the linker sees first wins. This
+# is an OBJECT library so its objects go on the link line directly, ahead of any
+# archive member of RecompiledFuncs; as a static library its patches.c object
+# would only be pulled in after the originals.
+add_library(RecompiledPatches OBJECT
     ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches.c
     ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches_bin.c
     ${CMAKE_SOURCE_DIR}/game_patches/register_patches.cpp
@@ -318,13 +324,6 @@ endif()
 set(RECOMP_FRONTEND_N64MODERNRUNTIME_PATH ${N64MODERNRUNTIME_DIR})
 set(RECOMP_FRONTEND_RT64_PATH ${RT64_DIR})
 add_subdirectory(${RECOMPFRONTEND_DIR} ${CMAKE_BINARY_DIR}/RecompFrontend)
-
-# The two libraries call into each other (the game's tick hook calls a patch; a
-# patch calls the game), so on linkers that are order sensitive each must be
-# able to see the other.
-set_target_properties(RecompiledFuncs RecompiledPatches PROPERTIES LINK_INTERFACE_MULTIPLICITY 3)
-target_link_libraries(RecompiledPatches PUBLIC RecompiledFuncs)
-target_link_libraries(RecompiledFuncs PUBLIC RecompiledPatches)
 
 target_link_libraries(BanjoTooieRecompiled PRIVATE
     RecompiledPatches
