@@ -90,7 +90,7 @@ static void register_controls_help() {
             E{"{C_DOWN}", "Change the camera view", ""},
         }},
         S{"Text", {
-            E{"{L} + {R}, then {B}", "Cancel the text", ""},
+            E{"Hold {L} + {R}, then {B}", "Cancel the text", "{B} alone does not skip the more important text."},
         }},
         S{"Gold feathers", {
             E{"{Z} + {C_RIGHT}", "Wonderwing", "Spends gold feathers while it is active."},
