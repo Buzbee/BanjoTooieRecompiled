@@ -1,5 +1,5 @@
-// The Talon Trot toggle (the Mods page's Talon Trot row on Toggle): Z again stops
-// the trot instead of letting go of Z. On the 3DS, Z is the L button, held
+// The Talon Trot toggle (the Mods page's Talon Trot row on Toggle): Z again (or L,
+// the Home button by default) stops the trot instead of letting go of Z. On the 3DS, Z is the L button, held
 // with the hand that holds the console. Scurvy Dog's toggle
 // (tools/baseline/guest/minimum-host/talon_trot_toggle.c): bs_setState and
 // bainput_update are the decomp's with its additions; the trot's exit test
@@ -84,7 +84,11 @@ static void trot_sample(PlayerState* self) {
     if (!trot_owned(self)) {
         return;
     }
-    if (trot.phase == AWAIT_RELEASE) {
+    // L (the Home button by default) ends the trot at once, whatever Z is doing.
+    if (bakey_pressed(self, BUTTON_L)) {
+        trot.phase = EXIT_PENDING;
+    }
+    else if (trot.phase == AWAIT_RELEASE) {
         if (bakey_released(self, BUTTON_Z)) {
             trot.phase = ARMED;
         }

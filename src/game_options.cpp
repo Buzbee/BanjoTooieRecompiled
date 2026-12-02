@@ -70,7 +70,36 @@ namespace {
     }
 }
 
+// The move list under the Controls page's button descriptions. The {TOKENS} are drawn as the
+// icons of whatever the shown profile has bound, so they fit any controller.
+static void register_controls_help() {
+    using E = recompui::config::controls::HelpEntry;
+    using S = recompui::config::controls::HelpSection;
+    recompui::config::controls::set_help({
+        S{"Moves", {
+            E{"{A}", "Jump", "Hold to jump higher."},
+            E{"{B}", "Rat-a-tat Rap", "Attack."},
+            E{"{Z}", "Crouch", "Turn with the stick while crouched."},
+            E{"{Z} + {A}", "Flap Flip", "Crouch, then jump."},
+            E{"{Z} + {B}", "Beak Barge", "Crouch, then attack."},
+            E{"{Z} + {C_LEFT}", "Talon Trot", "Hold Z while it lasts (or use the Toggle in the Game tab)."},
+        }},
+        S{"Camera", {
+            E{"{C_UP}", "First person", "Press again to leave it."},
+            E{"{C_LEFT} / {C_RIGHT}", "Turn the camera", ""},
+            E{"{C_DOWN}", "Change the camera view", ""},
+        }},
+        S{"Text", {
+            E{"{L} + {R}, then {B}", "Cancel the text", ""},
+        }},
+        S{"Gold feathers", {
+            E{"{Z} + {C_RIGHT}", "Wonderwing", "Spends gold feathers while it is active."},
+        }},
+    });
+}
+
 void tooie::game::create_config_tab() {
+    register_controls_help();
     g_config = &recompui::config::create_config_tab("Game", kTabId, false);
     const std::vector<std::string> invert = {"Off", "Left/Right", "Up/Down", "Both"};
 
@@ -78,7 +107,8 @@ void tooie::game::create_config_tab() {
         "How fast the game's dialogue text is written. <recomp-color primary>Page at once</recomp-color> shows a whole box immediately.",
         {"Normal", "Twice", "4 times", "Page at once"});
     add_enum("tooie_trot_toggle", TOOIE_OPT_TROT_TOGGLE, "Talon Trot",
-        "<recomp-color primary>Toggle</recomp-color>: press Z once to start the Talon Trot and again to stop it, instead of holding Z.",
+        "<recomp-color primary>Toggle</recomp-color>: press Z once to start the Talon Trot and again to stop it, instead of holding Z; L (the Home button on a controller by default) also stops it. "
+        "Recommended with the Analog Camera, so the trot does not need a C button held.",
         {"Hold", "Toggle"});
     add_bool("tooie_quiet_trot", TOOIE_OPT_QUIET_TROT, "Quiet Talon Trot",
         "Mutes Kazooie's squawk on the Talon Trot's and the Wading Boots' steps.");
@@ -86,7 +116,8 @@ void tooie::game::create_config_tab() {
     add_enum("tooie_analog_camera", TOOIE_OPT_ANALOG_CAMERA, "Analog Camera",
         "Uses the controller's right stick for the camera. <recomp-color primary>Turn</recomp-color> turns it left and right like the C buttons; "
         "<recomp-color primary>Free</recomp-color> orbits it around Banjo with the stick (hold R to return to the game's camera). "
-        "The stick also aims in first person and while using the Egg Aim and the Breegull Blaster. While on, the right stick no longer presses the C buttons: bind C-Up (first person) to another input in the Controls tab.",
+        "The stick also aims in first person and while using the Egg Aim and the Breegull Blaster. While on, the right stick no longer presses the C buttons; the controller's default button set for them (Controls tab) is C-Up on Y / Triangle, C-Down on B / Circle, C-Left on LB / L1 and C-Right on RB / R1, and L is on the Home button. "
+        "Turning on the <recomp-color primary>Talon Trot</recomp-color> toggle is recommended with this camera.",
         {"Off", "Turn", "Free"});
     add_enum("tooie_invert_camera", TOOIE_OPT_INVERT_CAMERA, "Invert Third-Person Camera",
         "Inverts the third-person camera: left/right (also the C buttons) and/or up/down (the Free camera's tilt).", invert);

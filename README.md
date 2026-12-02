@@ -160,8 +160,12 @@ with everything off the game plays as before.
   person, the Egg Aim and the Breegull Blaster. **Invert** options for the
   third-person camera and the first-person aim, a **Breegull Blaster**
   *Strafe* scheme, and **Gyro Aim** (percent of the controller's turn). While
-  Analog Camera is on the right stick no longer presses the C buttons, so bind
-  C-Up (first person) to another input.
+  Analog Camera is on the right stick no longer presses the C buttons, so the
+  controller defaults put them on buttons: C-Up on Y / Triangle, C-Down on B /
+  Circle, C-Left on LB / L1, C-Right on RB / R1, and L on the Home button. The
+  Controls page lists the moves under the button descriptions, with the icons
+  of your own bindings. Turn the Talon Trot toggle on with this camera (L / Home
+  also stops the trot).
 * **Warp To** a level or area (a one-shot: choose `-` and the place again to
   warp again), **Infinite Eggs / Feathers / Glowbos / Ice Keys**, **All Moves
   Learned**, **Stop 'n' Swop Eggs** and the eleven **Cheato codes**.
