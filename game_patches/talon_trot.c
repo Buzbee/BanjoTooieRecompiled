@@ -13,6 +13,10 @@
 #include "overlays/ba/input.h"
 #include "options.h"
 
+// Host: whether a toggled Talon Trot is running, so the Home button's macro (the host
+// presses Z then Z + C-Left) starts one only when none is.
+void tooie_trot_active(s32 on);
+
 extern void (*func_8009CAAC(PlayerState*, BanjoStateId))(PlayerState*);
 extern void (*func_8009CAF8(PlayerState*, BanjoStateId))(PlayerState*);
 extern s32 func_8009CA70(PlayerState*, BanjoStateId, s32);
@@ -129,6 +133,7 @@ RECOMP_PATCH void bainput_update(PlayerState* self) {
     if (trot_enabled()) {
         trot_sample(self);
     }
+    tooie_trot_active(trot.owner != 0);
 }
 
 // @recomp The trot's exit test: the toggle's trot ends at the second Z,

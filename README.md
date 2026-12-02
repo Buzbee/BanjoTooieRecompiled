@@ -164,8 +164,8 @@ with everything off the game plays as before.
   controller defaults put them on buttons: C-Up on Y / Triangle, C-Down on B /
   Circle, C-Left on LB / L1, C-Right on RB / R1, and L on the Home button. The
   Controls page lists the moves under the button descriptions, with the icons
-  of your own bindings. Turn the Talon Trot toggle on with this camera (L / Home
-  also stops the trot).
+  of your own bindings. Turn the Talon Trot toggle on with this camera: L / Home
+  then starts the trot (as Z + C-Left) and stops it.
 * **Warp To** a level or area (a one-shot: choose `-` and the place again to
   warp again), **Infinite Eggs / Feathers / Glowbos / Ice Keys**, **All Moves
   Learned**, **Stop 'n' Swop Eggs** and the eleven **Cheato codes**.

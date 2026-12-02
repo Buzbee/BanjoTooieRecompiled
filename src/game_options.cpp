@@ -16,11 +16,13 @@
 
 #include "recomp.h"
 #include "recompinput/input_state.h"
+#include "recompinput/profiles.h"
 #include "recompui/config.h"
 #include "tooie_options.h"
 
 namespace {
     std::atomic<int32_t> g_options[TOOIE_OPT_COUNT];
+    std::atomic<bool> g_trot_active{false};   // a toggled Talon Trot is running (tooie_trot_active)
 
     using recomp::config::ConfigOptionEnumOption;
     using recomp::config::ConfigValueVariant;
@@ -107,7 +109,7 @@ void tooie::game::create_config_tab() {
         "How fast the game's dialogue text is written. <recomp-color primary>Page at once</recomp-color> shows a whole box immediately.",
         {"Normal", "Twice", "4 times", "Page at once"});
     add_enum("tooie_trot_toggle", TOOIE_OPT_TROT_TOGGLE, "Talon Trot",
-        "<recomp-color primary>Toggle</recomp-color>: press Z once to start the Talon Trot and again to stop it, instead of holding Z; L (the Home button on a controller by default) also stops it. "
+        "<recomp-color primary>Toggle</recomp-color>: press Z once to start the Talon Trot and again to stop it, instead of holding Z; L (the Home button on a controller by default) starts it, as if you pressed Z + C-Left, and stops it. "
         "Recommended with the Analog Camera, so the trot does not need a C button held.",
         {"Hold", "Toggle"});
     add_bool("tooie_quiet_trot", TOOIE_OPT_QUIET_TROT, "Quiet Talon Trot",
@@ -237,3 +239,39 @@ extern "C" void tooie_gyro(uint8_t *rdram, recomp_context *ctx) {
 // void tooie_shooter_buttons(s32 on): the Breegull Blaster's controls started or
 // stopped. Only the 3DS needs to remap buttons for it.
 extern "C" void tooie_shooter_buttons(uint8_t *, recomp_context *) {}
+
+// void tooie_trot_active(s32 on): whether a toggled Talon Trot is running.
+extern "C" void tooie_trot_active(uint8_t *, recomp_context *ctx) {
+    g_trot_active.store(static_cast<int32_t>(ctx->r4) != 0);
+}
+
+bool tooie::game::get_n64_input(int player_index, uint16_t *buttons_out, float *x_out, float *y_out) {
+    const bool result = recompinput::profiles::get_n64_input(player_index, buttons_out, x_out, y_out);
+    if (player_index != 0 || buttons_out == nullptr) {
+        return result;
+    }
+
+    constexpr uint16_t kL = 0x0020, kZ = 0x2000, kCLeft = 0x0002;
+    static bool l_before = false;
+    static bool hide_l = false;   // L stays hidden from the game until it is let go
+    static int macro = 0;         // polls left: Z alone for 3, then Z + C-Left for 5
+
+    const bool l = (*buttons_out & kL) != 0;
+    if (l && !l_before && g_options[TOOIE_OPT_TROT_TOGGLE].load() != 0 && !g_trot_active.load()) {
+        macro = 8;
+        hide_l = true;
+    }
+    l_before = l;
+    if (hide_l) {
+        *buttons_out &= static_cast<uint16_t>(~kL);
+        hide_l = l;
+    }
+    if (macro > 0) {
+        *buttons_out |= kZ;
+        if (macro <= 5) {
+            *buttons_out |= kCLeft;
+        }
+        macro--;
+    }
+    return result;
+}

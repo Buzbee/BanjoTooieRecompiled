@@ -34,6 +34,7 @@ void tooie_right_stick(uint8_t* rdram, recomp_context* ctx);
 void tooie_cstick_buttons(uint8_t* rdram, recomp_context* ctx);
 void tooie_gyro(uint8_t* rdram, recomp_context* ctx);
 void tooie_shooter_buttons(uint8_t* rdram, recomp_context* ctx);
+void tooie_trot_active(uint8_t* rdram, recomp_context* ctx);
 
 #ifdef __cplusplus
 }
