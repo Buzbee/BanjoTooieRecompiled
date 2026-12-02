@@ -225,6 +225,8 @@ jobs:
                     build-cmake/dxcompiler.dll,
                     build-cmake/dxil.dll $stage
           Copy-Item -Recurse build-cmake/assets $stage/assets
+          # The Leia SR weaver binding (loaded at run time; absent if SR-lib was not built).
+          if (Test-Path build-cmake/tooie_leia_sr.dll) { Copy-Item build-cmake/tooie_leia_sr.dll $stage }
           Copy-Item README.md, COPYING, AGENTS.md $stage
 
           Compress-Archive -Path "$stage/*" -DestinationPath package/BanjoTooieRecompiled-windows-x64.zip -Force
