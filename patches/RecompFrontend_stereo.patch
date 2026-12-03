@@ -112,7 +112,7 @@ index 86428c9..bac2821 100644
          auto opt_element = radio->get_option_element(i);
          opt_element->set_enabled(!enum_disabled);
 diff --git a/recompui/src/config/ui_config_page_controls.cpp b/recompui/src/config/ui_config_page_controls.cpp
-index f379a6f..eed0392 100644
+index f379a6f..b5c4418 100644
 --- a/recompui/src/config/ui_config_page_controls.cpp
 +++ b/recompui/src/config/ui_config_page_controls.cpp
 @@ -13,6 +13,19 @@ namespace recompui {
@@ -145,7 +145,7 @@ index f379a6f..eed0392 100644
      // left side
      {
          render_control_mappings();
-@@ -355,8 +371,121 @@ void ConfigPageControls::render_body_mappings() {
+@@ -355,8 +371,124 @@ void ConfigPageControls::render_body_mappings() {
      // right side
      {
          body->get_right()->clear_children();
@@ -157,6 +157,9 @@ index f379a6f..eed0392 100644
 +        body->get_right()->set_justify_content(JustifyContent::FlexStart);
          description_container = context.create_element<Element>(body->get_right(), 0, "p", true);
 +        description_container->set_width(100.0f, Unit::Percent);
++        // Room for the longest description (A's), so the move list always starts below it, at the
++        // same place, whether or not a button is being described.
++        description_container->set_min_height(220.0f);
          description_container->set_text("");
 +
 +        help_container = context.create_element<Element>(body->get_right(), 0, "div", false);
@@ -267,7 +270,7 @@ index f379a6f..eed0392 100644
      }
  }
  
-@@ -626,6 +755,7 @@ void ConfigPageControls::update_control_mappings() {
+@@ -626,6 +758,7 @@ void ConfigPageControls::update_control_mappings() {
              game_input_bindings.at(game_input_rows[i]->get_input_id())
          );
      }
