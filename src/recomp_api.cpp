@@ -1847,9 +1847,8 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
             // See rt64_proj_mode. pos is bits 3-4 and rot bits 5-6.
             switch (rt64_proj_mode()) {
             case ProjMode::Auto:
-                flags = (flags & ~0x78U) |
-                        (static_cast<uint32_t>(G_EX_COMPONENT_AUTO) << 3) |
-                        (static_cast<uint32_t>(G_EX_COMPONENT_AUTO) << 5);
+                // Always blend: RT64's own per-frame position heuristic
+                // dropped the blend on single frames (a one-frame jump).
                 break;
             case ProjMode::Skip:
                 flags = kSkyProjectionGroupFlags;
