@@ -77,11 +77,18 @@ index 33f79ab..23e881d 100644
          void enable_texture_pack(const recomp::mods::ModContext& context, const recomp::mods::ModHandle& mod);
          void disable_texture_pack(const recomp::mods::ModHandle& mod);
 diff --git a/recompui/src/config/ui_config_option.cpp b/recompui/src/config/ui_config_option.cpp
-index 86428c9..06cd3b4 100644
+index 86428c9..bac2821 100644
 --- a/recompui/src/config/ui_config_option.cpp
 +++ b/recompui/src/config/ui_config_option.cpp
-@@ -140,6 +140,13 @@ ConfigOptionEnum::ConfigOptionEnum(
+@@ -137,9 +137,20 @@ ConfigOptionEnum::ConfigOptionEnum(
+     details_label->set_color(theme::color::Primary);
+ 
+     auto &enum_opt = config->get_option_config<recomp::config::ConfigOptionEnum>(this->option_index);
++    // A choice with no name is a state with no button (nothing chosen yet), always listed last.
      for (uint32_t i = 0; i < enum_opt.options.size(); i++) {
++        if (enum_opt.options[i].name.empty()) {
++            continue;
++        }
          radio->add_option(enum_opt.options[i].name);
      }
 +    // A long list (the Game tab's Warp To) wraps onto further lines at the row's width.
@@ -94,8 +101,18 @@ index 86428c9..06cd3b4 100644
  
      update_value();
      update_enum_details();
+@@ -178,6 +189,9 @@ void ConfigOptionEnum::update_enum_disabled() {
+     bool all_disabled = get_disabled();
+     auto &enum_opt = config->get_option_config<recomp::config::ConfigOptionEnum>(option_index);
+     for (uint32_t i = 0; i < enum_opt.options.size(); i++) {
++        if (enum_opt.options[i].name.empty()) {
++            continue;
++        }
+         bool enum_disabled = all_disabled || config->get_enum_option_disabled(option_index, i);
+         auto opt_element = radio->get_option_element(i);
+         opt_element->set_enabled(!enum_disabled);
 diff --git a/recompui/src/config/ui_config_page_controls.cpp b/recompui/src/config/ui_config_page_controls.cpp
-index f379a6f..364f7e7 100644
+index f379a6f..a71606f 100644
 --- a/recompui/src/config/ui_config_page_controls.cpp
 +++ b/recompui/src/config/ui_config_page_controls.cpp
 @@ -13,6 +13,19 @@ namespace recompui {
@@ -118,35 +135,29 @@ index f379a6f..364f7e7 100644
  const std::string_view active_state_style_name = "cont_opt_active";
  
  // Separating this out, may be a good component later to expose.
-@@ -335,7 +348,6 @@ void ConfigPageControls::render_body() {
-     recompui::ContextId context = get_current_context();
- 
-     if (should_show_mappings()) {
--        body->get_right()->set_display(Display::Flex);
-         render_body_mappings();
-     } else {
-         body->get_right()->set_display(Display::None);
-@@ -347,16 +359,114 @@ void ConfigPageControls::render_body_mappings() {
+@@ -347,6 +360,9 @@ void ConfigPageControls::render_body_mappings() {
      recompui::ContextId context = get_current_context();
      body->set_as_navigation_container(NavigationType::Horizontal);
  
-+    // The list is rebuilt below, so nothing may touch the old one meanwhile.
++    // The right side is rebuilt below, so nothing may touch the old one meanwhile.
 +    help_container = nullptr;
 +
      // left side
      {
          render_control_mappings();
-     }
- 
--    // right side
--    {
--        body->get_right()->clear_children();
--        description_container = context.create_element<Element>(body->get_right(), 0, "p", true);
--        description_container->set_text("");
-+    // Nothing on the right: the move list sits under the Menu Inputs on the left.
-+    body->get_right()->clear_children();
-+    body->get_right()->set_display(Display::None);
-+    description_container = nullptr;
+@@ -357,6 +373,111 @@ void ConfigPageControls::render_body_mappings() {
+         body->get_right()->clear_children();
+         description_container = context.create_element<Element>(body->get_right(), 0, "p", true);
+         description_container->set_text("");
++
++        help_container = context.create_element<Element>(body->get_right(), 0, "div", false);
++        help_container->set_display(Display::Block);
++        help_container->set_width(100.0f, Unit::Percent);
++        help_container->set_margin_top(16.0f);
++        help_container->set_max_height(70.0f, Unit::Percent);
++        help_container->set_overflow_y(Overflow::Auto);
++        render_help();
++    }
 +}
 +
 +namespace {
@@ -165,7 +176,7 @@ index f379a6f..364f7e7 100644
 +    };
 +}
 +
-+// The move list under the Menu Inputs. Each {TOKEN} is drawn as the icons
++// The move list under the hovered button's description. Each {TOKEN} is drawn as the icons
 +// of what the shown profile has bound to that button, so it fits any controller.
 +void ConfigPageControls::render_help() {
 +    if (help_container == nullptr) {
@@ -246,21 +257,7 @@ index f379a6f..364f7e7 100644
      }
  }
  
-@@ -551,6 +661,13 @@ void ConfigPageControls::render_control_mappings() {
-                 row->set_as_navigation_container(NavigationType::GridRow);
-             }
-         }
-+
-+        // The game's move list, under the Menu Inputs.
-+        help_container = context.create_element<Element>(body_left_scroll, 0, "div", false);
-+        help_container->set_display(Display::Block);
-+        help_container->set_width(100.0f, Unit::Percent);
-+        help_container->set_margin_bottom(16.0f);
-+        help_container->set_padding_left(GameInputRow::left_padding);
-     }
- 
-     update_control_mappings();
-@@ -626,6 +743,7 @@ void ConfigPageControls::update_control_mappings() {
+@@ -626,6 +747,7 @@ void ConfigPageControls::update_control_mappings() {
              game_input_bindings.at(game_input_rows[i]->get_input_id())
          );
      }

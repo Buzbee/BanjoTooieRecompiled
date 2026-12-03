@@ -100,10 +100,10 @@ index cc35442..3606f92 100644
          downsampleMultiplier = std::clamp<int>(downsampleMultiplier, 1, ResolutionMultiplierLimit);
          aspectTarget = std::clamp<double>(aspectTarget, 0.1f, 100.0f);
 diff --git a/src/common/rt64_user_configuration.h b/src/common/rt64_user_configuration.h
-index 4857f22..cf64048 100644
+index 4857f22..11ef868 100644
 --- a/src/common/rt64_user_configuration.h
 +++ b/src/common/rt64_user_configuration.h
-@@ -83,6 +83,20 @@ namespace RT64 {
+@@ -83,6 +83,23 @@ namespace RT64 {
              OptionCount
          };
  
@@ -118,13 +118,16 @@ index 4857f22..cf64048 100644
 +            LeiaSR,
 +            // Side by side with the eyes swapped, for cross-eye (X-view) free viewing.
 +            CrossEye,
++            // Side by side with each eye kept at its true aspect (no horizontal squeeze): the
++            // frame is as wide as two eyes, so a 32:9 window fills; a narrower one gets bars.
++            SideBySideFull,
 +            OptionCount
 +        };
 +
          GraphicsAPI graphicsAPI;
          Resolution resolution;
          DisplayBuffering displayBuffering;
-@@ -102,6 +116,45 @@ namespace RT64 {
+@@ -102,6 +119,45 @@ namespace RT64 {
          HardwareResolve hardwareResolve;
          bool idleWorkActive;
          bool developerMode;
@@ -170,7 +173,7 @@ index 4857f22..cf64048 100644
  
          UserConfiguration();
          void validate();
-@@ -170,6 +223,18 @@ namespace RT64 {
+@@ -170,6 +226,19 @@ namespace RT64 {
          { UserConfiguration::HardwareResolve::Automatic, "Automatic" }
      });
  
@@ -183,7 +186,8 @@ index 4857f22..cf64048 100644
 +        { UserConfiguration::StereoMode::Checkerboard, "Checkerboard" },
 +        { UserConfiguration::StereoMode::Anaglyph, "Anaglyph" },
 +        { UserConfiguration::StereoMode::LeiaSR, "LeiaSR" },
-+        { UserConfiguration::StereoMode::CrossEye, "CrossEye" }
++        { UserConfiguration::StereoMode::CrossEye, "CrossEye" },
++        { UserConfiguration::StereoMode::SideBySideFull, "SideBySideFull" }
 +    });
 +
      struct ConfigurationJSON {
@@ -2508,10 +2512,10 @@ index 0000000..7c8addb
 +}
 diff --git a/src/render/rt64_stereo_renderer.cpp b/src/render/rt64_stereo_renderer.cpp
 new file mode 100644
-index 0000000..0bbc183
+index 0000000..68af1f9
 --- /dev/null
 +++ b/src/render/rt64_stereo_renderer.cpp
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,180 @@
 +//
 +// RT64
 +//
@@ -2519,6 +2523,9 @@ index 0000000..0bbc183
 +#include "rt64_stereo_renderer.h"
 +
 +#include "shared/rt64_hlsl.h"
++#include <algorithm>
++#include <cmath>
++
 +#include "shared/rt64_stereo_compose.h"
 +
 +#include "rt64_vi_renderer.h"
@@ -2584,6 +2591,34 @@ index 0000000..0bbc183
 +        else {
 +            VIRenderer::getViewportAndScissor(p.swapChain, *p.vi, p.resolutionScale, p.downsamplingScale, p.removeBlackBorders, viewport, scissor);
 +        }
++        // Full side by side: the frame is two undistorted eyes wide. Fit that shape in the target
++        // (it fills a 32:9 window; a narrower one gets bars above and below) and let the
++        // side-by-side split halve it, so neither eye is squeezed.
++        if ((p.stereoMode == UserConfiguration::StereoMode::SideBySideFull) && (p.isUIOverlay || p.fillFullTarget)) {
++            const float targetW = p.targetWidth ? float(p.targetWidth) : float(p.swapChain->getWidth());
++            const float targetH = p.targetHeight ? float(p.targetHeight) : float(p.swapChain->getHeight());
++            float eyeAspect = 16.0f / 9.0f;
++            if (p.isUIOverlay) {
++                // The overlay is as wide as the window, but the world's eye is never wider than 16:9.
++                eyeAspect = std::min(targetW / std::max(targetH, 1.0f), 16.0f / 9.0f);
++            }
++            else if ((p.textureWidth > 0) && (p.textureHeight > 0)) {
++                float visibleOriginX = 0.0f;
++                float visibleW = float(p.textureWidth);
++                stereoEyeVisibleSpanX(float(p.textureWidth), float(p.textureHeight), visibleOriginX, visibleW);
++                eyeAspect = visibleW / float(p.textureHeight);
++            }
++            float frameW = targetW;
++            float frameH = frameW / (2.0f * eyeAspect);
++            if (frameH > targetH) {
++                frameH = targetH;
++                frameW = frameH * 2.0f * eyeAspect;
++            }
++            const float frameX = std::floor((targetW - frameW) * 0.5f);
++            const float frameY = std::floor((targetH - frameH) * 0.5f);
++            viewport = RenderViewport(frameX, frameY, std::floor(frameW), std::floor(frameH));
++            scissor = RenderRect(lround(frameX), lround(frameY), lround(frameX + std::floor(frameW)), lround(frameY + std::floor(frameH)));
++        }
 +        p.commandList->setViewports(viewport);
 +        p.commandList->setScissors(scissor);
 +
@@ -2639,7 +2674,8 @@ index 0000000..0bbc183
 +        // (PSMain case 1) actually knows about rather than passing an enum
 +        // value that would fall through to the default branch.
 +        auto shaderStereoMode = p.stereoMode;
-+        if (shaderStereoMode == UserConfiguration::StereoMode::LeiaSR) {
++        if ((shaderStereoMode == UserConfiguration::StereoMode::LeiaSR) ||
++            (shaderStereoMode == UserConfiguration::StereoMode::SideBySideFull)) {
 +            shaderStereoMode = UserConfiguration::StereoMode::SideBySide;
 +        }
 +        pushConstants.stereoMode = static_cast<uint32_t>(shaderStereoMode);

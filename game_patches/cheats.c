@@ -7,6 +7,9 @@
 
 void func_800DA3B8(s32 index, s32 set);     // the game's flag setter
 s32 bitfield_get_bit(u8* array, s32 index);
+s32 func_800D1A04(s32 item);                        // the game's item count getter
+void func_800D1864(s32 item, s32 value, s32 popup); // and setter (clamped to the cap)
+#define ICE_KEY_ITEM (0x40 + 19)                    // 0x40 + its place in the item table
 
 // ---- infinite items: the item table's caps (data at 0x8011AF50, a (item
 // id, cap) halfword pair per item, the eggs first). The game checks a cap
@@ -90,6 +93,10 @@ void tooie_cheats_tick(void) {
     }
     if (!tooie_in_save()) {
         return;
+    }
+    // Have Ice Key: one key in hand, put back after a door has taken it.
+    if (tooie_option(TOOIE_OPT_INF_ICE_KEYS) && func_800D1A04(ICE_KEY_ITEM) < 1) {
+        func_800D1864(ICE_KEY_ITEM, 1, 0);
     }
     slot = TOOIE_SAVE_SLOT;
     for (i = 0; i < (s32)CHEATO_COUNT; i++) {

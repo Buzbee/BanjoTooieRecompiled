@@ -72,35 +72,66 @@ namespace {
     }
 }
 
-// The move list under the Controls page's button descriptions. The {TOKENS} are drawn as the
-// icons of whatever the shown profile has bound, so they fit any controller.
+// What each single button does, shown in the Controls page's description box like the menu
+// inputs' own. Moves that take a combination are in the list under it (register_controls_help).
+static void register_button_descriptions() {
+    using recompinput::GameInput;
+    using recompinput::set_game_input_description;
+    const std::string stick =
+        "The Control Stick. Walking, running and tiptoeing: the farther it is pushed, the faster Banjo goes (a light push tiptoes). "
+        "It also steers while swimming and flying, and turns Banjo while crouched.";
+    set_game_input_description(GameInput::X_AXIS_NEG, stick);
+    set_game_input_description(GameInput::X_AXIS_POS, stick);
+    set_game_input_description(GameInput::Y_AXIS_NEG, stick);
+    set_game_input_description(GameInput::Y_AXIS_POS, stick);
+    set_game_input_description(GameInput::A,
+        "Jump: hold for a higher jump, and press again in the air for a double jump. Swimming: a stroke. "
+        "On a flight pad: take off (it needs red feathers); press again while flying for a boost, which costs a red feather. "
+        "Talking: speeds up the text.");
+    set_game_input_description(GameInput::B,
+        "Attack (Rat-a-tat Rap), on the ground or in the air. Swimming: dive and swim faster. "
+        "Flying: Beak Bomb. Talking: skips the text (important text needs L and R held first).");
+    set_game_input_description(GameInput::Z,
+        "Crouch. In the air: Beak Buster. Swimming: Talon Torpedo (5 red feathers). Talking: slows the text. "
+        "Combined with other buttons it starts more moves, listed under this box.");
+    set_game_input_description(GameInput::R,
+        "Hold: puts the camera behind Banjo. Tap: changes the kind of egg. "
+        "Hold both L and R, then press B, to cancel text you could not skip.");
+    set_game_input_description(GameInput::L,
+        "Hold both L and R, then press B, to cancel text you could not skip. "
+        "With the Talon Trot on Toggle in the Game tab, starts and stops the trot.");
+    set_game_input_description(GameInput::START, "Pauses the game and opens the pause menu.");
+    set_game_input_description(GameInput::C_UP,
+        "Changes the camera view. There are three: first person, normal and zoomed out. In first person, shows the egg crosshair.");
+    set_game_input_description(GameInput::C_DOWN,
+        "Changes the camera view. There are three: first person, normal and zoomed out.");
+    set_game_input_description(GameInput::C_LEFT,
+        "Turns the camera left. In first person, zooms in or out (after getting the Amaze-O-Gaze glasses).");
+    set_game_input_description(GameInput::C_RIGHT,
+        "Turns the camera right. In first person, zooms in or out (after getting the Amaze-O-Gaze glasses).");
+}
+
+// The moves that need more than one press, listed under the description box. The {TOKENS}
+// are drawn as the icons of whatever the shown profile has bound, so they fit any controller.
 static void register_controls_help() {
     using E = recompui::config::controls::HelpEntry;
     using S = recompui::config::controls::HelpSection;
     recompui::config::controls::set_help({
         S{"Moves", {
-            E{"{A}", "Jump", "Hold to jump higher."},
-            E{"{B}", "Rat-a-tat Rap", "Attack."},
-            E{"{Z}", "Crouch", "Turn with the stick while crouched."},
             E{"{Z} + {A}", "Flap Flip", "Crouch, then jump."},
             E{"{Z} + {B}", "Beak Barge", "Crouch, then attack."},
             E{"{Z} + {C_LEFT}", "Talon Trot", "Hold Z while it lasts (or use the Toggle in the Game tab)."},
-        }},
-        S{"Camera", {
-            E{"{C_UP}", "First person", "Press again to leave it."},
-            E{"{C_LEFT} / {C_RIGHT}", "Turn the camera", ""},
-            E{"{C_DOWN}", "Change the camera view", ""},
-        }},
-        S{"Text", {
+            E{"{Z} + {C_RIGHT}", "Wonderwing", "Hold Z to stay invincible; each gold feather lasts about 2 seconds."},
+            E{"{Z} + {C_UP}", "Fire an egg forward", ""},
+            E{"{Z} + {C_DOWN}", "Fire an egg backward", ""},
+            E{"{A} + {B}", "Turbo Swim", "Underwater, once learned."},
             E{"Hold {L} + {R}, then {B}", "Cancel the text", "{B} alone does not skip the more important text."},
-        }},
-        S{"Gold feathers", {
-            E{"{Z} + {C_RIGHT}", "Wonderwing", "Spends gold feathers while it is active."},
         }},
     });
 }
 
 void tooie::game::create_config_tab() {
+    register_button_descriptions();
     register_controls_help();
     g_config = &recompui::config::create_config_tab("Game", kTabId, false);
     const std::vector<std::string> invert = {"Off", "Left/Right", "Up/Down", "Both"};
@@ -133,17 +164,26 @@ void tooie::game::create_config_tab() {
         "<recomp-color primary>Strafe</recomp-color>: the stick walks and strafes, the right stick and C buttons turn and look. <recomp-color primary>Original</recomp-color>: the game's own controls.",
         {"Strafe", "Original"}, false, 1);
 
-    std::vector<std::string> warp = {"-"};
-#define WARP_NAME(name, map, exit) warp.push_back(name);
+    // Warp To: the places are values 1..N; value 0 means nothing is chosen and has no button
+    // (the Controls page's radio skips a choice with no name).
+    std::vector<ConfigOptionEnumOption> warp;
+    uint32_t warp_value = 1;
+#define WARP_NAME(name, map, exit) \
+    warp.push_back({warp_value, "v" + std::to_string(warp_value), name}); \
+    ++warp_value;
     TOOIE_WARP_PLACES(WARP_NAME)
 #undef WARP_NAME
-    add_enum("tooie_warp", TOOIE_OPT_WARP, "Warp To",
-        "Warps to a place once a save file is loaded and you are in a level. A one-shot: choose <recomp-color primary>-</recomp-color> and the place again to warp again.",
-        warp, true);
+    warp.push_back({0, "v0", ""});
+    g_config->add_enum_option("tooie_warp", "Warp To",
+        "Warps to a place once a save file is loaded and you are in a level. Choosing a place warps there; to warp to the same place again, choose another place first.",
+        warp, 0, false);
+    g_entries.push_back({"tooie_warp", TOOIE_OPT_WARP, true});
 
     add_bool("tooie_inf_eggs", TOOIE_OPT_INF_EGGS, "Infinite Eggs", "Keeps every egg type full.");
     add_bool("tooie_inf_feathers", TOOIE_OPT_INF_FEATHERS, "Infinite Feathers", "Keeps the red and gold feathers full.");
     add_bool("tooie_inf_glowbos", TOOIE_OPT_INF_GLOWBOS, "Infinite Glowbos", "Keeps the Glowbo count full.");
+    add_bool("tooie_inf_ice_keys", TOOIE_OPT_INF_ICE_KEYS, "Have Ice Key",
+        "Puts one ice key in your hand, and another after a door has taken it. Once a save file is loaded.");
     add_bool("tooie_all_moves", TOOIE_OPT_ALL_MOVES, "All Moves Learned",
         "Every move counts as learned. The save file keeps its own record.");
     add_bool("tooie_stop_n_swop", TOOIE_OPT_STOP_N_SWOP, "Stop 'n' Swop Eggs",

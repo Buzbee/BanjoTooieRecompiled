@@ -118,8 +118,9 @@ port, resolve that yourself.
 ## Stereoscopic 3D
 
 **Settings → Graphics → Stereoscopic 3D** renders the world from two viewpoints:
-side by side, cross-eye (side by side with the eyes swapped, for free
-viewing), top and bottom, row or column interlaced, checkerboard, or red/cyan
+side by side, side by side (full) (each eye at its true shape, a 32:9
+frame for full-SbS displays), cross-eye (side by side with the eyes swapped,
+for free viewing), top and bottom, row or column interlaced, checkerboard, or red/cyan
 anaglyph. It is off by default. Separation, convergence, HUD depth, auto
 convergence with its comfort target, 3D Gamma (a brightness lift for the light
 glasses take away) and two anti-ghosting controls appear once a mode is
@@ -167,7 +168,7 @@ with everything off the game plays as before.
   of your own bindings. Turn the Talon Trot toggle on with this camera: L / Home
   then starts the trot (as Z + C-Left) and stops it.
 * **Warp To** a level or area (a one-shot: choose `-` and the place again to
-  warp again), **Infinite Eggs / Feathers / Glowbos**, **All Moves
+  warp again), **Infinite Eggs / Feathers / Glowbos**, **Have Ice Key**, **All Moves
   Learned**, **Stop 'n' Swop Eggs** and the eleven **Cheato codes**.
 * Pressing START skips the boot logos, and attract-mode demos play at the pace
   they were recorded at (always on).

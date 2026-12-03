@@ -75,6 +75,7 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
     static const std::vector<recomp::config::ConfigOptionEnumOption> mode_options = {
         {StereoMode::Off, "Off", "Off"},
         {StereoMode::SideBySide, "SideBySide", "SbS"},
+        {StereoMode::SideBySideFull, "SideBySideFull", "SbS (Full)"},
         {StereoMode::TopAndBottom, "TopAndBottom", "TaB"},
         {StereoMode::RowInterlaced, "RowInterlaced", "RowInt"},
         {StereoMode::ColumnInterlaced, "ColumnInterlaced", "ColInt"},
@@ -90,6 +91,7 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
         "Stereoscopic 3D",
         "Renders the world from two viewpoints and packs them into a single frame for stereo-capable displays."
         "<br /><br /><recomp-color primary>SbS</recomp-color> and <recomp-color primary>TaB</recomp-color> are for 3D TVs, VR injectors and AR glasses. "
+        "<recomp-color primary>SbS (Full)</recomp-color> keeps each eye at its true shape instead of squeezing it into half the width: the frame is two eyes wide, so a 32:9 window (3840x1080, for full-SbS displays and glasses) is filled, and a narrower window gets bars above and below. "
         "<recomp-color primary>RowInt</recomp-color>, <recomp-color primary>ColInt</recomp-color> and <recomp-color primary>Checker</recomp-color> alternate the eyes per row, column or pixel cell for passive 3D displays, and work best at the display's native resolution. "
         "<recomp-color primary>Anaglyph</recomp-color> is for red/cyan glasses. "
         "<recomp-color primary>Cross-eye</recomp-color> is side by side with the eyes swapped, for free viewing by crossing your eyes (X-view)."
