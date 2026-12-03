@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -1303,17 +1304,17 @@ bool rt64_proj_off() {
     return off;
 }
 
-// BT_RT64_PROJ_MODE=auto|interp|skip: how RT64 blends the world projection
-// (camera turn and position) between the game's frames.
-//   auto   (default) with stereo off the projection is left untagged (no
-//          shake); with stereo on it is tagged and always blended (RT64's
-//          automatic position blending produced the odd wrong frame).
-//   interp always blend, even with stereo off: the first behaviour of this
-//          port, which shook with stereo off.
+// BT_RT64_PROJ_MODE=auto|interp|skip|tag: the world projection (camera turn
+// and position) and RT64's blending of it between the game's frames.
+//   auto   (default) stereo on: tagged and blended, except on a camera cut and
+//          for a camera's second projection in a viewport in one frame (see
+//          CameraRecord). Stereo off: left untagged, which has no shake.
+//   interp as auto, but also tagged with stereo off.
+//   tag    same as interp.
 //   skip   never blend: the models are still blended, so it shook more.
 // The id is the same in every mode, so stereo still recognises the world
 // projection.
-enum class ProjMode { Auto, Interp, Skip };
+enum class ProjMode { Auto, Interp, Skip, Tag };
 ProjMode rt64_proj_mode() {
     static const ProjMode mode = [] {
         const char* value = std::getenv("BT_RT64_PROJ_MODE");
@@ -1322,6 +1323,9 @@ ProjMode rt64_proj_mode() {
         }
         if (value != nullptr && value[0] == 's') {
             return ProjMode::Skip;
+        }
+        if (value != nullptr && value[0] == 't') {
+            return ProjMode::Tag;
         }
         return ProjMode::Auto;
     }();
@@ -1422,6 +1426,48 @@ static void log_game_frame_time(uint32_t frame, uint32_t divisor) {
     }
 }
 
+// ---- Camera cuts (game_patches/camera_cuts.c), after Tooie3D's camera
+// identity. A projection is blended with last frame's by id. Across a cut
+// (the camera reset, copied over, moved straight to its target) that is a
+// frame of the camera flying between two places, and a second projection of
+// the same camera and viewport in one frame (first person loads two) has no
+// partner of its own and was paired with the wrong one. Both go unblended:
+// the id stays, so stereo still recognises the world projection.
+struct CameraRecord {
+    uint32_t camera = 0;        // the game's camera; 0: free
+    bool cut_pending = false;   // cut since its last projection
+    uint64_t cut_epoch = 0;     // the frame its cut was applied in
+    uint64_t seen_epoch[4] = {};// per viewport: the last frame it had a projection in
+};
+constexpr size_t kCameraRecords = 8;
+constexpr uint32_t kCurrentCameraPtr = 0x8012D500U;
+constexpr uint32_t kCurrentViewport = 0x80127674U;
+CameraRecord g_cameras[kCameraRecords];
+uint64_t g_frame_epoch = 1;     // frames the game has begun to build
+std::mutex g_camera_mutex;
+
+CameraRecord* camera_find(uint32_t camera, bool create) {
+    if (camera == 0) {
+        return nullptr;
+    }
+    CameraRecord* free_slot = nullptr;
+    for (CameraRecord& record : g_cameras) {
+        if (record.camera == camera) {
+            return &record;
+        }
+        if (record.camera == 0 && free_slot == nullptr) {
+            free_slot = &record;
+        }
+    }
+    if (create && free_slot != nullptr) {
+        *free_slot = CameraRecord{};
+        free_slot->camera = camera;
+        free_slot->cut_pending = true;      // the first sight of a camera
+        return free_slot;
+    }
+    return nullptr;
+}
+
 // func_800A73F4 builds and submits Tooie's real scene display list, and RT64
 // resets the extended-GBI enable whenever a display list starts, so the enable
 // is re-emitted at the head of every frame's list.
@@ -1431,6 +1477,10 @@ extern "C" void tooie_rt64_begin_frame(uint8_t* rdram, recomp_context* ctx) {
         return;
     }
 
+    {
+        std::lock_guard<std::mutex> lock(g_camera_mutex);
+        ++g_frame_epoch;
+    }
     const uint32_t frame = read_word(rdram, kGameFrameCount);
     log_game_frame_time(frame, read_word(rdram, kViRetraceInterval));
     if (rt64_trace_enabled()) {
@@ -1837,25 +1887,37 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
         else {
             // With stereo off the world projection is left untagged, which is
             // what removed the whole-scene shake (BT_RT64_PROJ=off did the
-            // same; tagging it, in any blend mode, still shook). Stereo needs
-            // the id to recognise the world projection, so it keeps it.
-            // BT_RT64_PROJ_MODE=interp or skip forces the tag for comparison.
-            if (rt64_proj_mode() == ProjMode::Auto &&
-                !(tooie::stereo::frustum_margin() > 1.0f)) {
+            // same). Stereo needs the id to recognise the world projection,
+            // so it keeps it. BT_RT64_PROJ_MODE=interp, skip or tag tags it
+            // with stereo off too, for comparison.
+            const bool stereo_on = tooie::stereo::frustum_margin() > 1.0f;
+            if (rt64_proj_mode() == ProjMode::Auto && !stereo_on) {
                 return;
             }
             transform_id = kGameplayProjectionId;
-            // See rt64_proj_mode. pos is bits 3-4 and rot bits 5-6.
-            switch (rt64_proj_mode()) {
-            case ProjMode::Auto:
-                // Always blend: RT64's own per-frame position heuristic
-                // dropped the blend on single frames (a one-frame jump).
-                break;
-            case ProjMode::Skip:
+            // Blended unless it is a cut, or not the camera's first
+            // projection in this viewport this frame (see CameraRecord).
+            bool blend = true;
+            {
+                const uint32_t camera = read_word(rdram, kCurrentCameraPtr);
+                const uint32_t view = read_word(rdram, kCurrentViewport) & 3U;
+                std::lock_guard<std::mutex> lock(g_camera_mutex);
+                if (CameraRecord* record = camera_find(camera, true)) {
+                    if (record->cut_pending) {
+                        record->cut_pending = false;
+                        record->cut_epoch = g_frame_epoch;
+                    }
+                    if (record->cut_epoch == g_frame_epoch) {
+                        blend = false;
+                    }
+                    if (record->seen_epoch[view] == g_frame_epoch) {
+                        blend = false;
+                    }
+                    record->seen_epoch[view] = g_frame_epoch;
+                }
+            }
+            if (rt64_proj_mode() == ProjMode::Skip || !blend) {
                 flags = kSkyProjectionGroupFlags;
-                break;
-            case ProjMode::Interp:
-                break;
             }
         }
     }
@@ -1871,6 +1933,51 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
         // The site mask distinguishes the two builders; both append the same
         // shape, so a plain count could not tell which one refused.
         note_append_failure(kind == 0U ? 7U : 8U);
+    }
+}
+
+// void tooie_camera_event(s32 event, u32 camera, u32 other)
+extern "C" void tooie_camera_event(uint8_t* rdram, recomp_context* ctx) {
+    (void)rdram;
+    const uint32_t event = static_cast<uint32_t>(ctx->r4);
+    const uint32_t camera = static_cast<uint32_t>(ctx->r5);
+    const uint32_t other = static_cast<uint32_t>(ctx->r6);
+    std::lock_guard<std::mutex> lock(g_camera_mutex);
+    switch (event) {
+    case 0: {   // cut
+        if (CameraRecord* record = camera_find(camera, true)) {
+            record->cut_pending = true;
+        }
+        break;
+    }
+    case 1: {   // born: a cut, with fresh state
+        if (CameraRecord* record = camera_find(camera, true)) {
+            const uint32_t id = record->camera;
+            *record = CameraRecord{};
+            record->camera = id;
+            record->cut_pending = true;
+        }
+        break;
+    }
+    case 2:     // freed
+        if (CameraRecord* record = camera_find(camera, false)) {
+            *record = CameraRecord{};
+        }
+        break;
+    case 3: {   // moved by the heap: keeps its record
+        CameraRecord* record = camera_find(camera, false);
+        if (CameraRecord* other_record = camera_find(other, false)) {
+            if (other_record != record) {
+                *other_record = CameraRecord{};
+            }
+        }
+        if (record != nullptr) {
+            record->camera = other;
+        }
+        break;
+    }
+    default:
+        break;
     }
 }
 

@@ -9,3 +9,4 @@ tooie_cstick_buttons = 0x8F000024;       /* whether the right stick presses C bu
 tooie_gyro = 0x8F000028;                 /* the controller's turn and tilt, for aiming (aim_controls.c) */
 tooie_shooter_buttons = 0x8F00002C;      /* the Breegull Blaster's controls on (aim_controls.c) */
 tooie_trot_active = 0x8F000030;          /* whether a toggled Talon Trot is running (talon_trot.c) */
+tooie_camera_event = 0x8F000034;       /* a camera was reset, copied, born, freed or moved (camera_cuts.c) */
