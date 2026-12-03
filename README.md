@@ -118,8 +118,8 @@ port, resolve that yourself.
 ## Stereoscopic 3D
 
 **Settings → Graphics → Stereoscopic 3D** renders the world from two viewpoints:
-side by side, side by side (full) (each eye at its true shape, a 32:9
-frame for full-SbS displays), cross-eye (side by side with the eyes swapped,
+side by side, side by side (full) (each eye rendered at the shape of half the window, for
+32:9 windows and full-SbS displays), cross-eye (side by side with the eyes swapped,
 for free viewing), top and bottom, row or column interlaced, checkerboard, or red/cyan
 anaglyph. It is off by default. Separation, convergence, HUD depth, auto
 convergence with its comfort target, 3D Gamma (a brightness lift for the light

@@ -194,7 +194,7 @@ index 4857f22..11ef868 100644
          static bool read(UserConfiguration &cfg, std::istream &stream);
          static bool write(const UserConfiguration &cfg, std::ostream &stream);
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 7de5b69..1b058c4 100644
+index 7de5b69..ccc46ad 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
 @@ -9,6 +9,10 @@
@@ -216,7 +216,7 @@ index 7de5b69..1b058c4 100644
  
          presentThreadRunning = true;
          presentThread = new std::thread(&PresentQueue::threadLoop, this);
-@@ -344,14 +349,359 @@ namespace RT64 {
+@@ -344,14 +349,380 @@ namespace RT64 {
                  commandList->setFramebuffer(swapChainFramebuffer);
                  commandList->clearColor();
  
@@ -515,14 +515,34 @@ index 7de5b69..1b058c4 100644
 +#               endif
 +                    if (skipUIOverlay) {
 +                        // UI already composed via the weaver above.
++                        SetRenderHookUILayout(RenderHookUILayout::Whole);
 +                    }
 +                    else if (stereoModeHook != UserConfiguration::StereoMode::Off) {
 +                        // Render the Configuration GUI into an off-screen texture
 +                        // then alpha-blend it over the already-composed stereo
 +                        // image, mirrored per eye. The off-screen target is sized
 +                        // to the swap chain so the UI renders at its native scale.
-+                        const uint32_t uiWidth = ext.swapChain->getWidth();
++                        // Full side by side: the UI is laid out at half the window's width and shown
++                        // as it is in each half (the UI's own layout follows this target's size).
++                        const bool uiFullSideBySide = (stereoModeHook == UserConfiguration::StereoMode::SideBySideFull);
++                        const uint32_t uiWidth = uiFullSideBySide ? std::max<uint32_t>(ext.swapChain->getWidth() / 2, 1) : ext.swapChain->getWidth();
 +                        const uint32_t uiHeight = ext.swapChain->getHeight();
++                        // Tell the UI how it is shown, so it can map the mouse back to its own space.
++                        switch (stereoModeHook) {
++                        case UserConfiguration::StereoMode::SideBySide:
++                        case UserConfiguration::StereoMode::CrossEye:
++                            SetRenderHookUILayout(RenderHookUILayout::SideBySide);
++                            break;
++                        case UserConfiguration::StereoMode::TopAndBottom:
++                            SetRenderHookUILayout(RenderHookUILayout::TopAndBottom);
++                            break;
++                        case UserConfiguration::StereoMode::SideBySideFull:
++                            SetRenderHookUILayout(RenderHookUILayout::SideBySideFull);
++                            break;
++                        default:
++                            SetRenderHookUILayout(RenderHookUILayout::Whole);
++                            break;
++                        }
 +                        if ((stereoUITexture == nullptr) || (stereoUITextureWidth != uiWidth) || (stereoUITextureHeight != uiHeight)) {
 +                            RenderClearValue uiClear = RenderClearValue::Color(RenderColor(0.0f, 0.0f, 0.0f, 0.0f), RenderFormat::B8G8R8A8_UNORM);
 +                            stereoUITexture = ext.device->createTexture(RenderTextureDesc::ColorTarget(uiWidth, uiHeight, RenderFormat::B8G8R8A8_UNORM, RenderMultisampling(), &uiClear));
@@ -573,6 +593,7 @@ index 7de5b69..1b058c4 100644
 +                        stereoRenderer->render(overlayParams);
 +                    }
 +                    else {
++                        SetRenderHookUILayout(RenderHookUILayout::Whole);
 +                        drawHook(commandList, swapChainFramebuffer);
 +                    }
                  }
@@ -658,7 +679,7 @@ index 8858dac..5a4ca9e 100644
  
  #   if RT_ENABLED
 diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
-index 5a331aa..bc8fbfe 100644
+index 5a331aa..37b4291 100644
 --- a/src/hle/rt64_workload_queue.cpp
 +++ b/src/hle/rt64_workload_queue.cpp
 @@ -7,10 +7,38 @@
@@ -700,7 +721,7 @@ index 5a331aa..bc8fbfe 100644
      // WorkloadQueue
  
      WorkloadQueue::WorkloadQueue() {
-@@ -139,6 +167,18 @@ namespace RT64 {
+@@ -139,6 +167,24 @@ namespace RT64 {
              if ((ext.sharedResources->swapChainWidth > 0) && (ext.sharedResources->swapChainHeight > 0)) {
                  const float derivedRatioTarget = float(ext.sharedResources->swapChainWidth) / float(ext.sharedResources->swapChainHeight);
                  workloadConfig.aspectRatioTarget = std::max(derivedRatioTarget, workloadConfig.aspectRatioSource);
@@ -711,7 +732,13 @@ index 5a331aa..bc8fbfe 100644
 +                // that is work thrown away. Capping gives the same image for
 +                // less, and keeps the depth sampler's grid on what is shown.
 +                // Manual keeps an explicit aspect the user picked.
-+                if (ext.sharedResources->userConfig.stereoMode != UserConfiguration::StereoMode::Off) {
++                if (ext.sharedResources->userConfig.stereoMode == UserConfiguration::StereoMode::SideBySideFull) {
++                    // Full side by side: each eye fills a half of the window, so it is rendered at
++                    // the shape of that half (nothing is cropped away, and 3840x1080 gives 16:9).
++                    const float halfRatioTarget = (float(ext.sharedResources->swapChainWidth) * 0.5f) / float(ext.sharedResources->swapChainHeight);
++                    workloadConfig.aspectRatioTarget = std::max(halfRatioTarget, workloadConfig.aspectRatioSource);
++                }
++                else if (ext.sharedResources->userConfig.stereoMode != UserConfiguration::StereoMode::Off) {
 +                    constexpr float kMaxStereoEyeAspect = 16.0f / 9.0f;
 +                    workloadConfig.aspectRatioTarget = std::max(workloadConfig.aspectRatioSource,
 +                        std::min(workloadConfig.aspectRatioTarget, kMaxStereoEyeAspect));
@@ -719,7 +746,7 @@ index 5a331aa..bc8fbfe 100644
              }
              else {
                  workloadConfig.aspectRatioTarget = workloadConfig.aspectRatioSource;
-@@ -292,7 +332,8 @@ namespace RT64 {
+@@ -292,7 +338,8 @@ namespace RT64 {
      void WorkloadQueue::threadRenderFrame(GameFrame &curFrame, const GameFrame &prevFrame, const WorkloadConfiguration &workloadConfig,
          const DebuggerRenderer &debuggerRenderer, const DebuggerCamera &debuggerCamera, float curFrameWeight, float prevFrameWeight,
          float deltaTimeMs, RenderTargetKey overrideTargetKey, int32_t overrideTargetFbPairIndex, RenderTarget *overrideTarget,
@@ -729,7 +756,7 @@ index 5a331aa..bc8fbfe 100644
      {
  #   if ENABLE_HIGH_RESOLUTION_RENDERER
          std::scoped_lock<std::mutex> managerLock(ext.sharedResources->workloadMutex);
-@@ -303,7 +344,9 @@ namespace RT64 {
+@@ -303,7 +350,9 @@ namespace RT64 {
          rendererCPUProfiler.start();
  
          const bool aspectRatioAdjustment = (abs(workloadConfig.aspectRatioScale - 1.0f) > 1e-6f);
@@ -740,7 +767,7 @@ index 5a331aa..bc8fbfe 100644
          bool uploadProjections = false;
          if (processProjections) {
              ProjectionProcessor::ProcessParams projParams;
-@@ -314,6 +357,21 @@ namespace RT64 {
+@@ -314,6 +363,21 @@ namespace RT64 {
              projParams.curFrameWeight = curFrameWeight;
              projParams.prevFrameWeight = prevFrameWeight;
              projParams.aspectRatioScale = workloadConfig.aspectRatioScale;
@@ -762,7 +789,7 @@ index 5a331aa..bc8fbfe 100644
              projectionProcessor.process(projParams);
              projectionProcessor.upload(projParams);
              uploadProjections = true;
-@@ -639,6 +697,32 @@ namespace RT64 {
+@@ -639,6 +703,32 @@ namespace RT64 {
                      drawParams.postBlendNoise = workloadConfig.postBlendNoise;
                      drawParams.postBlendNoiseNegative = workloadConfig.postBlendNoiseNegative;
                      drawParams.maxGameCall = std::min(gameCallCountMax - gameCallCursor, fbPair.gameCallCount);
@@ -795,7 +822,7 @@ index 5a331aa..bc8fbfe 100644
                      framebufferRenderer->addFramebuffer(drawParams);
                  }
                  
-@@ -706,6 +790,11 @@ namespace RT64 {
+@@ -706,6 +796,11 @@ namespace RT64 {
              
              // Record all framebuffer pairs.
              uint32_t framebufferIndex = 0;
@@ -807,7 +834,7 @@ index 5a331aa..bc8fbfe 100644
              for (uint32_t f = 0; f < fbPairCount; f++) {
                  const FramebufferPair &fbPair = workload.fbPairs[f];
                  bool validTargets = getTargetsFromPair(f);
-@@ -805,6 +894,89 @@ namespace RT64 {
+@@ -805,6 +900,90 @@ namespace RT64 {
                          ext.workloadGraphicsWorker->commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(chosenTarget->texture.get(), RenderTextureLayout::SHADER_READ));
                      }
  
@@ -865,7 +892,8 @@ index 5a331aa..bc8fbfe 100644
 +                            float visibleOriginX = 0.0f;
 +                            float visibleWidth = float(depthTarget->width);
 +                            stereoEyeVisibleSpanX(float(depthTarget->width), float(depthTarget->height),
-+                                visibleOriginX, visibleWidth);
++                                visibleOriginX, visibleWidth,
++                                (ext.sharedResources->userConfig.stereoMode == UserConfiguration::StereoMode::SideBySideFull) ? 1.0e6f : (16.0f / 9.0f));
 +                            const bool submitted = stereoDepthSampler.submit(ext.workloadGraphicsWorker, depthTarget,
 +                                uint32_t(visibleOriginX), uint32_t(visibleWidth));
 +                            stereoDepthSampledThisPass = stereoDepthSampledThisPass || submitted;
@@ -897,7 +925,7 @@ index 5a331aa..bc8fbfe 100644
                      // Do the resolve if using MSAA while target override is active and we're on the correct framebuffer pair index.
                      if (usingMSAA && (overrideTarget != nullptr) && ((uint32_t)overrideTargetFbPairIndex == f)) {
                          overrideTarget->resize(ext.workloadGraphicsWorker, colorTarget->width, colorTarget->height);
-@@ -1118,7 +1290,48 @@ namespace RT64 {
+@@ -1118,7 +1297,48 @@ namespace RT64 {
  
                      int64_t renderTimeMicro = workloadTimer.elapsedMicroseconds();
                      threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, curFrameWeight, prevFrameWeight, deltaTimeMs,
@@ -947,7 +975,7 @@ index 5a331aa..bc8fbfe 100644
  
                      // Add total time the frame took to render.
                      renderTimeTotalMicro += workloadTimer.elapsedMicroseconds() - renderTimeMicro;
-@@ -1152,6 +1365,9 @@ namespace RT64 {
+@@ -1152,6 +1372,9 @@ namespace RT64 {
                      framesRendered++;
                  }
  
@@ -2512,10 +2540,10 @@ index 0000000..7c8addb
 +}
 diff --git a/src/render/rt64_stereo_renderer.cpp b/src/render/rt64_stereo_renderer.cpp
 new file mode 100644
-index 0000000..68af1f9
+index 0000000..314bf7e
 --- /dev/null
 +++ b/src/render/rt64_stereo_renderer.cpp
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,154 @@
 +//
 +// RT64
 +//
@@ -2532,14 +2560,14 @@ index 0000000..68af1f9
 +
 +namespace RT64 {
 +    void stereoEyeVisibleSpanX(float contentWidth, float contentHeight,
-+                               float &outOriginX, float &outWidth) {
++                               float &outOriginX, float &outWidth, float maxAspect) {
 +        outOriginX = 0.0f;
 +        outWidth = contentWidth;
 +        if ((contentWidth <= 0.0f) || (contentHeight <= 0.0f)) {
 +            return;
 +        }
 +
-+        constexpr float kTargetEyeAspect = 16.0f / 9.0f;
++        const float kTargetEyeAspect = maxAspect;
 +        const float contentAspect = contentWidth / contentHeight;
 +        if (contentAspect > (kTargetEyeAspect + 1e-4f)) {
 +            outWidth = contentWidth * (kTargetEyeAspect / contentAspect);
@@ -2591,34 +2619,6 @@ index 0000000..68af1f9
 +        else {
 +            VIRenderer::getViewportAndScissor(p.swapChain, *p.vi, p.resolutionScale, p.downsamplingScale, p.removeBlackBorders, viewport, scissor);
 +        }
-+        // Full side by side: the frame is two undistorted eyes wide. Fit that shape in the target
-+        // (it fills a 32:9 window; a narrower one gets bars above and below) and let the
-+        // side-by-side split halve it, so neither eye is squeezed.
-+        if ((p.stereoMode == UserConfiguration::StereoMode::SideBySideFull) && (p.isUIOverlay || p.fillFullTarget)) {
-+            const float targetW = p.targetWidth ? float(p.targetWidth) : float(p.swapChain->getWidth());
-+            const float targetH = p.targetHeight ? float(p.targetHeight) : float(p.swapChain->getHeight());
-+            float eyeAspect = 16.0f / 9.0f;
-+            if (p.isUIOverlay) {
-+                // The overlay is as wide as the window, but the world's eye is never wider than 16:9.
-+                eyeAspect = std::min(targetW / std::max(targetH, 1.0f), 16.0f / 9.0f);
-+            }
-+            else if ((p.textureWidth > 0) && (p.textureHeight > 0)) {
-+                float visibleOriginX = 0.0f;
-+                float visibleW = float(p.textureWidth);
-+                stereoEyeVisibleSpanX(float(p.textureWidth), float(p.textureHeight), visibleOriginX, visibleW);
-+                eyeAspect = visibleW / float(p.textureHeight);
-+            }
-+            float frameW = targetW;
-+            float frameH = frameW / (2.0f * eyeAspect);
-+            if (frameH > targetH) {
-+                frameH = targetH;
-+                frameW = frameH * 2.0f * eyeAspect;
-+            }
-+            const float frameX = std::floor((targetW - frameW) * 0.5f);
-+            const float frameY = std::floor((targetH - frameH) * 0.5f);
-+            viewport = RenderViewport(frameX, frameY, std::floor(frameW), std::floor(frameH));
-+            scissor = RenderRect(lround(frameX), lround(frameY), lround(frameX + std::floor(frameW)), lround(frameY + std::floor(frameH)));
-+        }
 +        p.commandList->setViewports(viewport);
 +        p.commandList->setScissors(scissor);
 +
@@ -2659,7 +2659,9 @@ index 0000000..68af1f9
 +            // drift. The origin is in normalized TEXTURE uv, hence the divide.
 +            float visibleOriginX = 0.0f;
 +            float visibleW = texW;
-+            stereoEyeVisibleSpanX(texW, texH, visibleOriginX, visibleW);
++            // Full side by side shows each eye whole in its half of the window: no crop.
++            const float maxEyeAspect = (p.stereoMode == UserConfiguration::StereoMode::SideBySideFull) ? 1.0e6f : (16.0f / 9.0f);
++            stereoEyeVisibleSpanX(texW, texH, visibleOriginX, visibleW, maxEyeAspect);
 +            if (visibleW < texW) {
 +                pushConstants.videoResolution = { visibleW, texH };
 +                pushConstants.contentOrigin = { visibleOriginX / texW, 0.0f };
@@ -2698,7 +2700,7 @@ index 0000000..68af1f9
 +};
 diff --git a/src/render/rt64_stereo_renderer.h b/src/render/rt64_stereo_renderer.h
 new file mode 100644
-index 0000000..e36fe35
+index 0000000..39229f1
 --- /dev/null
 +++ b/src/render/rt64_stereo_renderer.h
 @@ -0,0 +1,99 @@
@@ -2729,7 +2731,7 @@ index 0000000..e36fe35
 +    // margins and let off-screen geometry drive convergence. A second copy of
 +    // the rule is a second thing to keep in step.
 +    void stereoEyeVisibleSpanX(float contentWidth, float contentHeight,
-+                               float &outOriginX, float &outWidth);
++                               float &outOriginX, float &outWidth, float maxAspect = 16.0f / 9.0f);
 +
 +    // Mirrors VIRenderer but binds two eye textures and the stereoCompose
 +    // pipeline so the final present packs the image into Side-by-Side,
@@ -2823,6 +2825,57 @@ index cd8004d..0a28d8a 100644
      void TransformProcessor::upload(const ProcessParams &p) {
          uploads.clear();
  
+diff --git a/src/rhi/rt64_render_hooks.cpp b/src/rhi/rt64_render_hooks.cpp
+index 2e60745..93f954f 100644
+--- a/src/rhi/rt64_render_hooks.cpp
++++ b/src/rhi/rt64_render_hooks.cpp
+@@ -4,11 +4,24 @@
+ 
+ #include "rt64_render_hooks.h"
+ 
++#include <atomic>
++
+ namespace RT64 {
+     static RenderHookInit *init = nullptr;
+     static RenderHookDraw *draw = nullptr;
+     static RenderHookDeinit *deinit = nullptr;
+ 
++    // Written by the present thread, read by whichever thread feeds the UI its input.
++    static std::atomic<RenderHookUILayout> uiLayout{RenderHookUILayout::Whole};
++
++    RenderHookUILayout GetRenderHookUILayout() {
++        return uiLayout.load();
++    }
++
++    void SetRenderHookUILayout(RenderHookUILayout layout) {
++        uiLayout.store(layout);
++    }
++
+     RenderHookInit *GetRenderHookInit() {
+         return init;
+     }
+diff --git a/src/rhi/rt64_render_hooks.h b/src/rhi/rt64_render_hooks.h
+index be01701..2bd417a 100644
+--- a/src/rhi/rt64_render_hooks.h
++++ b/src/rhi/rt64_render_hooks.h
+@@ -16,4 +16,17 @@ namespace RT64 {
+     RenderHookDeinit *GetRenderHookDeinit();
+ 
+     void SetRenderHooks(RenderHookInit *init, RenderHookDraw *draw, RenderHookDeinit *deinit);
++
++    // How the last present laid the draw hook's UI out on the screen, so the UI can map the
++    // mouse to what is shown. The stereo modes that give each eye half of the screen show the
++    // UI once in each half.
++    enum class RenderHookUILayout {
++        Whole,
++        SideBySide,       // the UI squeezed into each half's width
++        TopAndBottom,     // the UI squeezed into each half's height
++        SideBySideFull    // the UI laid out at half the window's width and shown as it is in each half
++    };
++
++    RenderHookUILayout GetRenderHookUILayout();
++    void SetRenderHookUILayout(RenderHookUILayout layout);
+ };
 diff --git a/src/shaders/StereoComposePS.hlsl b/src/shaders/StereoComposePS.hlsl
 new file mode 100644
 index 0000000..9094ca5
