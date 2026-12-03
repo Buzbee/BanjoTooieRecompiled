@@ -1306,9 +1306,10 @@ bool rt64_proj_off() {
 // BT_RT64_PROJ_MODE=auto|interp|skip: how RT64 blends the world projection
 // (camera turn and position) between the game's frames.
 //   auto   (default) with stereo off the projection is left untagged (no
-//          shake); with stereo on it is tagged and RT64 decides per frame from
-//          the camera's recent motion.
-//   interp always blend: the first behaviour of this port, which shook.
+//          shake); with stereo on it is tagged and always blended (RT64's
+//          automatic position blending produced the odd wrong frame).
+//   interp always blend, even with stereo off: the first behaviour of this
+//          port, which shook with stereo off.
 //   skip   never blend: the models are still blended, so it shook more.
 // The id is the same in every mode, so stereo still recognises the world
 // projection.
