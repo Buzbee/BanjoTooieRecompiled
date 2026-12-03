@@ -1305,8 +1305,9 @@ bool rt64_proj_off() {
 
 // BT_RT64_PROJ_MODE=auto|interp|skip: how RT64 blends the world projection
 // (camera turn and position) between the game's frames.
-//   auto   (default) RT64 decides per frame from the camera's recent motion,
-//          which is what it does for an untagged projection.
+//   auto   (default) with stereo off the projection is left untagged (no
+//          shake); with stereo on it is tagged and RT64 decides per frame from
+//          the camera's recent motion.
 //   interp always blend: the first behaviour of this port, which shook.
 //   skip   never blend: the models are still blended, so it shook more.
 // The id is the same in every mode, so stereo still recognises the world
@@ -1833,6 +1834,15 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
             transform_id = kFlatProjectionId;
         }
         else {
+            // With stereo off the world projection is left untagged, which is
+            // what removed the whole-scene shake (BT_RT64_PROJ=off did the
+            // same; tagging it, in any blend mode, still shook). Stereo needs
+            // the id to recognise the world projection, so it keeps it.
+            // BT_RT64_PROJ_MODE=interp or skip forces the tag for comparison.
+            if (rt64_proj_mode() == ProjMode::Auto &&
+                !(tooie::stereo::frustum_margin() > 1.0f)) {
+                return;
+            }
             transform_id = kGameplayProjectionId;
             // See rt64_proj_mode. pos is bits 3-4 and rot bits 5-6.
             switch (rt64_proj_mode()) {
