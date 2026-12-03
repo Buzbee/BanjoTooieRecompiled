@@ -478,6 +478,10 @@ detector missed; `tools/keep_loop.py` automates that cycle.
 After regenerating, re-run `cmake_configure.bat` — the set of generated files
 changes, and `file(GLOB)` will not notice otherwise.
 
+### Frame-time log
+
+To diagnose stutter, start the game with the environment variable `TOOIE_FRAMELOG=1`. It writes `frametimes.csv` in the working directory, one row per game frame (time, time since the previous frame, game frame counter, frame divisor). It is off by default and only records timing.
+
 ## Known Limitations
 
 **The skybox does not reach the sides of a 16:9 frame at `Aspect Ratio:

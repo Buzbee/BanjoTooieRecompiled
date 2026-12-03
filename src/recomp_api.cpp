@@ -1364,6 +1364,39 @@ extern std::atomic<uint32_t> g_bt_rt64_proj_skipped_sky;
 extern std::atomic<uint32_t> g_bt_rt64_proj_skipped_other;
 }
 
+// TOOIE_FRAMELOG=1 writes frametimes.csv: one row per game frame with the time
+// since the previous one, the game's frame counter and its frame divisor.
+// Timing only; nothing in the game is touched.
+static void log_game_frame_time(uint32_t frame, uint32_t divisor) {
+    static std::FILE* const file = [] {
+        const char* value = std::getenv("TOOIE_FRAMELOG");
+        if (value == nullptr || value[0] == '0') {
+            return static_cast<std::FILE*>(nullptr);
+        }
+        std::FILE* f = std::fopen("frametimes.csv", "w");
+        if (f != nullptr) {
+            std::fputs("time_ms,delta_ms,game_frame,frame_divisor\n", f);
+        }
+        return f;
+    }();
+    if (file == nullptr) {
+        return;
+    }
+    using clock = std::chrono::steady_clock;
+    static const clock::time_point start = clock::now();
+    static clock::time_point last = start;
+    const clock::time_point now = clock::now();
+    std::fprintf(file, "%.3f,%.3f,%u,%u\n",
+                 std::chrono::duration<double, std::milli>(now - start).count(),
+                 std::chrono::duration<double, std::milli>(now - last).count(),
+                 frame, divisor);
+    last = now;
+    static uint32_t rows = 0;
+    if ((++rows & 63U) == 0U) {
+        std::fflush(file);
+    }
+}
+
 // func_800A73F4 builds and submits Tooie's real scene display list, and RT64
 // resets the extended-GBI enable whenever a display list starts, so the enable
 // is re-emitted at the head of every frame's list.
@@ -1374,6 +1407,7 @@ extern "C" void tooie_rt64_begin_frame(uint8_t* rdram, recomp_context* ctx) {
     }
 
     const uint32_t frame = read_word(rdram, kGameFrameCount);
+    log_game_frame_time(frame, read_word(rdram, kViRetraceInterval));
     if (rt64_trace_enabled()) {
         std::fprintf(stderr,
                      "[rt64] frame=%u enables=%u roots=%u bones=%u "
