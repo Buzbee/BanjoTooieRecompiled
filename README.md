@@ -482,6 +482,8 @@ changes, and `file(GLOB)` will not notice otherwise.
 
 To diagnose stutter, start the game with the environment variable `TOOIE_FRAMELOG=1`. It writes `frametimes.csv` (one row per game frame: time, time since the previous frame, game frame counter, frame divisor) and `presenttimes.csv` (one row per presented frame: time, time since the previous present) in the working directory. It is off by default and only records timing.
 
+`BT_RT64_PROJ_INTERP=on` restores blending of the world projection between the game's frames (the old behaviour). It is off by default because it made the whole scene shake slightly.
+
 ## Known Limitations
 
 **The skybox does not reach the sides of a 16:9 frame at `Aspect Ratio:

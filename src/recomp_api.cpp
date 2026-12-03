@@ -1303,6 +1303,21 @@ bool rt64_proj_off() {
     return off;
 }
 
+// BT_RT64_PROJ_INTERP=on: blend the world projection between the game's frames,
+// as this port did before. Off by default: Tooie's projection carries the
+// camera's turn and position while each model is already placed relative to the
+// camera and blended on its own, so blending the projection too moves the whole
+// scene a little every frame (the "everything shakes" report). Leaving the
+// projection unblended, the way BT_RT64_PROJ=off does, removed that shake; the
+// id is kept so stereo can still recognise the world projection.
+bool rt64_proj_interp_on() {
+    static const bool on = [] {
+        const char* value = std::getenv("BT_RT64_PROJ_INTERP");
+        return value != nullptr && value[0] == 'o' && value[1] == 'n';
+    }();
+    return on;
+}
+
 uint32_t g_frame_enables = 0;
 uint32_t g_frame_root_groups = 0;
 uint32_t g_frame_bone_groups = 0;
@@ -1811,6 +1826,12 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
         }
         else {
             transform_id = kGameplayProjectionId;
+            // Same flags as the sky's: position and rotation not blended, so
+            // the projection is used as the game submitted it. See
+            // rt64_proj_interp_on.
+            if (!rt64_proj_interp_on()) {
+                flags = kSkyProjectionGroupFlags;
+            }
         }
     }
 
