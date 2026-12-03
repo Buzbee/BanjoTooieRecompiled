@@ -1897,6 +1897,10 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
             transform_id = kGameplayProjectionId;
             // Blended unless it is a cut, or not the camera's first
             // projection in this viewport this frame (see CameraRecord).
+            // BT_RT64_CAM_CUTS=off and BT_RT64_CAM_REPEAT=off turn the two
+            // rules off one at a time, to tell which one a bad frame is from.
+            static const bool cuts_on = !rt64_env_off("BT_RT64_CAM_CUTS");
+            static const bool repeat_on = !rt64_env_off("BT_RT64_CAM_REPEAT");
             bool blend = true;
             {
                 const uint32_t camera = read_word(rdram, kCurrentCameraPtr);
@@ -1907,10 +1911,10 @@ extern "C" void tooie_rt64_tag_projection(uint8_t* rdram, recomp_context* ctx,
                         record->cut_pending = false;
                         record->cut_epoch = g_frame_epoch;
                     }
-                    if (record->cut_epoch == g_frame_epoch) {
+                    if (cuts_on && record->cut_epoch == g_frame_epoch) {
                         blend = false;
                     }
-                    if (record->seen_epoch[view] == g_frame_epoch) {
+                    if (repeat_on && record->seen_epoch[view] == g_frame_epoch) {
                         blend = false;
                     }
                     record->seen_epoch[view] = g_frame_epoch;

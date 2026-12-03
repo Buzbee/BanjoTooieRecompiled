@@ -482,7 +482,7 @@ changes, and `file(GLOB)` will not notice otherwise.
 
 To diagnose stutter, start the game with the environment variable `TOOIE_FRAMELOG=1`. It writes `frametimes.csv` (one row per game frame: time, time since the previous frame, game frame counter, frame divisor) and `presenttimes.csv` (one row per presented frame: time, time since the previous present) in the working directory. It is off by default and only records timing.
 
-`BT_RT64_PROJ_MODE=auto|interp|tag|skip` chooses how RT64 blends the world camera between the game's frames. The default (`auto`) blends it in stereo 3D except across camera cuts, as Tooie3D does, and leaves it untagged with stereo off; `interp` or `tag` tags it with stereo off too, and `skip` never blends it.
+`BT_RT64_PROJ_MODE=auto|interp|tag|skip` chooses how RT64 blends the world camera between the game's frames. The default (`auto`) blends it in stereo 3D except across camera cuts, as Tooie3D does, and leaves it untagged with stereo off; `interp` or `tag` tags it with stereo off too, and `skip` never blends it. `BT_RT64_CAM_CUTS=off` and `BT_RT64_CAM_REPEAT=off` turn off the camera-cut rule and the repeat-projection rule on their own, to find which one produced a bad frame.
 
 ## Known Limitations
 
