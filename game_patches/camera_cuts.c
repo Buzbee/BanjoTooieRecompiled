@@ -6,8 +6,7 @@
 //
 // After Tooie3D's camera identity (patches/camera_identity.c there, itself
 // after the Scurvy Dog port's): the same functions, with their C checked
-// against the decomp's asm. Pod cameras (a dialogue's, a user camera's) are
-// not covered: their overlay has no patch point here yet.
+// against the decomp's asm.
 #include "patches.h"
 
 // Host: tooie_camera_event(event, camera, other).
@@ -116,4 +115,44 @@ RECOMP_PATCH s32 func_8010FD08(void* wrapper) {
     tooie_camera_event(CAMERA_CUT, *(u32*)w, 0);
     w[0x19] = 0;
     return result;
+}
+
+// ---- pod cameras (the ncpod overlay): a camera switched to a pod (a
+// dialogue's, a user camera's, a fixed position's) is placed on it the next
+// time the pod is applied: a cut. The overlay's two functions call these
+// (banjotooie.us.toml's hooks), as Tooie3D's do.
+
+#define PODS 8
+static u32 pod_pending[PODS];   // pod states switched to a mode, not yet applied
+
+// ncpod_entrypoint_12's entry: the pod `state` switches to `mode`
+// (1 dialogue, 2 user camera, 3 fixed position; anything else cancels).
+void tooie_pod_mode(u32 state, u32 mode) {
+    s32 i, free_slot = -1;
+    mode &= 0xFF;
+    for (i = 0; i < PODS; i++) {
+        if (pod_pending[i] == state) {
+            pod_pending[i] = 0;
+        }
+        if (pod_pending[i] == 0 && free_slot < 0) {
+            free_slot = i;
+        }
+    }
+    if (mode >= 1 && mode <= 3 && free_slot >= 0 && state != 0) {
+        pod_pending[free_slot] = state;
+    }
+}
+
+// ncpod_entrypoint_14 after func_8010FE14 has placed the camera wrapper's
+// camera (the wrapper's first word) on the pod `state`.
+void tooie_pod_applied(u32 state, u32 wrapper) {
+    s32 i;
+    for (i = 0; i < PODS; i++) {
+        if (state != 0 && pod_pending[i] == state) {
+            pod_pending[i] = 0;
+            if (wrapper >= 0x80000000u && wrapper < 0x80800000u && (wrapper & 3) == 0) {
+                tooie_camera_event(CAMERA_CUT, *(u32*)wrapper, 0);
+            }
+        }
+    }
 }

@@ -5,7 +5,7 @@ extern "C" {
 #endif
 
 void analog_stick_0000011C(uint8_t* rdram, recomp_context* ctx);
-void flag_get_raw_000008C4(uint8_t* rdram, recomp_context* ctx);
+void flag_get_raw_00000D74(uint8_t* rdram, recomp_context* ctx);
 void func_808000B4_baeggaim(uint8_t* rdram, recomp_context* ctx);
 void tooie_aim_stick(uint8_t* rdram, recomp_context* ctx);
 void func_80804848_bsfirstp(uint8_t* rdram, recomp_context* ctx);
@@ -23,6 +23,8 @@ void func_800E41CC(uint8_t* rdram, recomp_context* ctx);
 void func_800E4208(uint8_t* rdram, recomp_context* ctx);
 void func_8010FD08(uint8_t* rdram, recomp_context* ctx);
 void func_8010FC38(uint8_t* rdram, recomp_context* ctx);
+void tooie_pod_mode(uint8_t* rdram, recomp_context* ctx);
+void tooie_pod_applied(uint8_t* rdram, recomp_context* ctx);
 void tooie_cheats_tick(uint8_t* rdram, recomp_context* ctx);
 void func_800DA298(uint8_t* rdram, recomp_context* ctx);
 void func_80092258(uint8_t* rdram, recomp_context* ctx);
