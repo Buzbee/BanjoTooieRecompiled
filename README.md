@@ -480,7 +480,7 @@ changes, and `file(GLOB)` will not notice otherwise.
 
 ### Frame-time log
 
-To diagnose stutter, start the game with the environment variable `TOOIE_FRAMELOG=1`. It writes `frametimes.csv` in the working directory, one row per game frame (time, time since the previous frame, game frame counter, frame divisor). It is off by default and only records timing.
+To diagnose stutter, start the game with the environment variable `TOOIE_FRAMELOG=1`. It writes `frametimes.csv` (one row per game frame: time, time since the previous frame, game frame counter, frame divisor) and `presenttimes.csv` (one row per presented frame: time, time since the previous present) in the working directory. It is off by default and only records timing.
 
 ## Known Limitations
 

@@ -194,21 +194,56 @@ index 4857f22..11ef868 100644
          static bool read(UserConfiguration &cfg, std::istream &stream);
          static bool write(const UserConfiguration &cfg, std::ostream &stream);
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 7de5b69..ccc46ad 100644
+index 7de5b69..5ecd81b 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
-@@ -9,6 +9,10 @@
+@@ -9,7 +9,45 @@
  
  #include "rt64_workload_queue.h"
  
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++
 +#ifdef LEIASR_SUPPORTED
 +#   include "contrib/plume/plume_d3d12.h"
 +#endif
 +
  namespace RT64 {
++    // TOOIE_FRAMELOG=1 writes presenttimes.csv: one row per presented frame
++    // with the time since the previous present. Timing only.
++    static void logPresentTime() {
++        static std::FILE *const file = []() -> std::FILE * {
++            const char *value = std::getenv("TOOIE_FRAMELOG");
++            if ((value == nullptr) || (value[0] == '0')) {
++                return nullptr;
++            }
++            std::FILE *f = std::fopen("presenttimes.csv", "w");
++            if (f != nullptr) {
++                std::fputs("time_ms,delta_ms\n", f);
++            }
++            return f;
++        }();
++        if (file == nullptr) {
++            return;
++        }
++        using clock = std::chrono::steady_clock;
++        static const clock::time_point start = clock::now();
++        static clock::time_point last = start;
++        const clock::time_point now = clock::now();
++        std::fprintf(file, "%.3f,%.3f\n",
++            std::chrono::duration<double, std::milli>(now - start).count(),
++            std::chrono::duration<double, std::milli>(now - last).count());
++        last = now;
++        static uint32_t rows = 0;
++        if ((++rows & 63U) == 0U) {
++            std::fflush(file);
++        }
++    }
      // PresentQueue
  
-@@ -87,6 +91,7 @@ namespace RT64 {
+     PresentQueue::PresentQueue() {
+@@ -87,6 +125,7 @@ namespace RT64 {
          this->ext = ext;
  
          viRenderer = std::make_unique<VIRenderer>();
@@ -216,7 +251,7 @@ index 7de5b69..ccc46ad 100644
  
          presentThreadRunning = true;
          presentThread = new std::thread(&PresentQueue::threadLoop, this);
-@@ -344,14 +349,380 @@ namespace RT64 {
+@@ -344,14 +383,380 @@ namespace RT64 {
                  commandList->setFramebuffer(swapChainFramebuffer);
                  commandList->clearColor();
  
@@ -599,6 +634,14 @@ index 7de5b69..ccc46ad 100644
                  }
  
                  {
+@@ -401,6 +806,7 @@ namespace RT64 {
+ 
+                 RenderCommandSemaphore *waitSemaphore = drawSemaphores[swapChainIndex].get();
+                 presentTimestamp = Timer::current();
++                logPresentTime();
+                 swapChainValid = ext.swapChain->present(swapChainIndex, &waitSemaphore, 1);
+                 presentProfiler.logAndRestart();
+             }
 diff --git a/src/hle/rt64_present_queue.h b/src/hle/rt64_present_queue.h
 index e08b02c..8386ff8 100644
 --- a/src/hle/rt64_present_queue.h
