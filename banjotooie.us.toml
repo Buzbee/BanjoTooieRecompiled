@@ -99,6 +99,43 @@ renamed = [
 ]
 
 # ---------------------------------------------------------------------------
+# Game-option patches (game_patches/, RecompiledPatches/; see tools/build_patches.py).
+#
+# Two places call into the guest patches. TOOIE_GUEST_CALL (tooie_recomp.h)
+# runs a patch function with every register of the hooked function kept.
+#   * func_800A7D84 is the frame's tick: quick start, warp, cheats, demo pace,
+#     camera and aim state (game_patches/game_tick.c).
+#   * gczoombox_entrypoint_4 adds the frame time to a dialogue box's print
+#     timer at 0x808020E8; the hook after it speeds the text up
+#     (game_patches/text_speed.c).
+# The generated RecompiledFuncs in this repository already contain both: they
+# are only regenerated with a ROM, so these entries are what to re-apply.
+# ---------------------------------------------------------------------------
+
+# Pod cameras' cuts (game_patches/camera_cuts.c): a pod switches mode (its
+# state in a0, the mode in a1), and later places its camera wrapper's camera
+# (the state in s0, the wrapper at sp+0x34) after func_8010FE14. Both are
+# applied by hand to RecompiledFuncs/funcs_78.c, as the others are.
+[[patches.hook]]
+func = "ncpod_entrypoint_12"
+text = "TOOIE_GUEST_CALL(tooie_pod_mode, ctx->r4, ctx->r5);"
+
+[[patches.hook]]
+func = "ncpod_entrypoint_14"
+before_vram = 0x8080075C
+text = "TOOIE_GUEST_CALL(tooie_pod_applied, ctx->r16, MEM_W(0x34, ctx->r29));"
+
+[[patches.hook]]
+func = "func_800A7D84"
+before_vram = 0x800A7D84
+text = "TOOIE_GUEST_CALL(tooie_game_tick, 0, 0);"
+
+[[patches.hook]]
+func = "gczoombox_entrypoint_4"
+before_vram = 0x808020EC
+text = "TOOIE_GUEST_CALL(tooie_text_timer_advanced, ctx->r16, ctx->f0.u32l);"
+
+# ---------------------------------------------------------------------------
 # Overlay syscall subsystem hooks (see src/recomp_api.cpp).
 #
 # Tooie's ROM reader and overlay relocation-key reader use raw PI MMIO that

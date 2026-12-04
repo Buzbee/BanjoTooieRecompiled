@@ -100,6 +100,40 @@ file(GLOB FUNC_C_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.c)
 file(GLOB FUNC_CXX_SOURCES ${CMAKE_SOURCE_DIR}/RecompiledFuncs/*.cpp)
 target_sources(RecompiledFuncs PRIVATE ${FUNC_C_SOURCES} ${FUNC_CXX_SOURCES})
 
+# --- RecompiledPatches ------------------------------------------------------
+# The game-option patches (game_patches/*.c: cheats, camera, aiming, ...),
+# recompiled to host C by tools/build_patches.py. Kept apart from RecompiledFuncs
+# because both define a funcs.h.
+#
+# They replace functions that RecompiledFuncs also defines (the game's direct
+# calls must reach the patched version). RECOMP_FUNC makes every function a
+# weak/COMDAT definition, so whichever object the linker sees first wins. This
+# is an OBJECT library so its objects go on the link line directly, ahead of any
+# archive member of RecompiledFuncs; as a static library its patches.c object
+# would only be pulled in after the originals.
+add_library(RecompiledPatches OBJECT
+    ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches.c
+    ${CMAKE_SOURCE_DIR}/RecompiledPatches/patches_bin.c
+    ${CMAKE_SOURCE_DIR}/game_patches/register_patches.cpp
+)
+
+target_compile_options(RecompiledPatches PRIVATE
+    -fno-strict-aliasing
+    -Wno-unused-variable
+    -Wno-implicit-function-declaration
+    -falign-functions=16
+)
+
+target_include_directories(RecompiledPatches BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/RecompiledPatches
+)
+target_include_directories(RecompiledPatches PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${N64MODERNRUNTIME_DIR}/ultramodern/include
+    ${N64MODERNRUNTIME_DIR}/librecomp/include
+    ${N64MODERNRUNTIME_DIR}/N64Recomp/include
+)
+
 # --- Main executable --------------------------------------------------------
 add_executable(BanjoTooieRecompiled)
 
@@ -108,6 +142,7 @@ set(SOURCES
     ${CMAKE_SOURCE_DIR}/src/recomp_api.cpp
     ${CMAKE_SOURCE_DIR}/src/register_overlays.cpp
     ${CMAKE_SOURCE_DIR}/src/rom_decompression.cpp
+    ${CMAKE_SOURCE_DIR}/src/game_options.cpp
     ${CMAKE_SOURCE_DIR}/src/stereo.cpp
     ${CMAKE_SOURCE_DIR}/rsp/n_aspMain.cpp
     # Banjo-Tooie is a CIC-NUS-6105 cartridge: the PIF challenge/response
@@ -290,7 +325,31 @@ set(RECOMP_FRONTEND_N64MODERNRUNTIME_PATH ${N64MODERNRUNTIME_DIR})
 set(RECOMP_FRONTEND_RT64_PATH ${RT64_DIR})
 add_subdirectory(${RECOMPFRONTEND_DIR} ${CMAKE_BINARY_DIR}/RecompFrontend)
 
+# --- Leia SR ------------------------------------------------------------------
+# Leia SR (Simulated Reality) autostereoscopic output. The SDK binding is
+# tooie_leia_sr.dll (src/leia/tooie_leia_sr.cpp), which RT64 loads at run time from
+# next to the executable: neither the executable nor RT64 links anything of the
+# SDK. It is built against lib/SR-lib (the SDK's CMake package: import libraries
+# only, the SR runtime stays in the user's SR Platform install) and delay-loads
+# the SR DLLs, so it loads, and fails its create() cleanly, on machines without
+# the SR Platform. Windows only; without lib/SR-lib no DLL is built and the Leia
+# SR mode presents a plain side-by-side pair.
+if (WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/lib/SR-lib/CMakeLists.txt")
+    add_subdirectory(${CMAKE_SOURCE_DIR}/lib/SR-lib ${CMAKE_BINARY_DIR}/SR-lib)
+endif()
+if (SRLIB_FOUND)
+    add_library(tooie_leia_sr SHARED ${CMAKE_SOURCE_DIR}/src/leia/tooie_leia_sr.cpp)
+    target_include_directories(tooie_leia_sr PRIVATE ${RT64_DIR}/src)
+    target_link_libraries(tooie_leia_sr PRIVATE SRLib::SR d3d12)
+    target_compile_definitions(tooie_leia_sr PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    srlib_apply_delayload(tooie_leia_sr)
+    # Built with the game: it lands next to the executable, where RT64 looks for it.
+    add_dependencies(BanjoTooieRecompiled tooie_leia_sr)
+    set_target_properties(tooie_leia_sr PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+endif()
+
 target_link_libraries(BanjoTooieRecompiled PRIVATE
+    RecompiledPatches
     RecompiledFuncs
     recompui
     recompinput

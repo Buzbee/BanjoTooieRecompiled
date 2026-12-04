@@ -28728,6 +28728,7 @@ RECOMP_FUNC void ncpod_entrypoint_11(uint8_t* rdram, recomp_context* ctx) {
 RECOMP_FUNC void ncpod_entrypoint_12(uint8_t* rdram, recomp_context* ctx) {
     uint64_t hi = 0, lo = 0, result = 0;
     int c1cs = 0;
+    TOOIE_GUEST_CALL(tooie_pod_mode, ctx->r4, ctx->r5);
     // 0x808005C0: addiu       $sp, $sp, -0x20
     ctx->r29 = ADD32(ctx->r29, -0X20);
     // 0x808005C4: sw          $ra, 0x1C($sp)
@@ -29079,6 +29080,7 @@ L_8080072C:
     // 0x80800758: addiu       $a2, $s0, 0x24
     ctx->r6 = ADD32(ctx->r16, 0X24);
     after_5:
+    TOOIE_GUEST_CALL(tooie_pod_applied, ctx->r16, MEM_W(0X34, ctx->r29));
     // 0x8080075C: lw          $a0, 0x24($sp)
     ctx->r4 = MEM_W(ctx->r29, 0X24);
     // 0x80800760: jal         0x800C5148

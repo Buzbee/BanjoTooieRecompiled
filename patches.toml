@@ -1,0 +1,19 @@
+# N64Recomp config for the guest patches (game_patches/*.c, built by
+# game_patches/Makefile; tools/build_patches.py runs both).
+
+[input]
+# Paths are relative to the location of this config file.
+elf_path = "game_patches/patches.elf"
+output_func_path = "RecompiledPatches"
+single_file_output = true
+# Allow absolute symbols to be used as jump targets (syms.ld's host functions).
+use_absolute_symbols = true
+# The game's symbols, so relocations resolve (dumped from the decomp; no ROM needed).
+func_reference_syms_file = "TooieSyms/dump.toml"
+data_reference_syms_files = [ "TooieSyms/data_dump.toml" ]
+# Write the patch binary here: this patches the MIPS32 relocs, which objcopy cannot.
+output_binary_path = "game_patches/patches.bin"
+unpaired_lo16_warnings = false
+allow_exports = true
+# Validate that patched symbols exist in the game and non-patch functions are not symbols.
+strict_patch_mode = true

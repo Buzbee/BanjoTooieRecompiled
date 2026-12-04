@@ -8,6 +8,10 @@ namespace tooie {
     // librecomp. Must be called before `recomp::start`.
     void register_overlays();
 
+    // Registers the guest patches (game_patches/, RecompiledPatches/).
+    // Defined in game_patches/register_patches.cpp.
+    void register_patches();
+
     // Tooie's overlay ids are one-based (the first `overlays.us.toml` block is
     // "Overlay 1"), while `overlay_sections_by_index` is zero-based.
     bool load_overlay(std::uint32_t overlay_index, std::uint32_t ram_address);
