@@ -37,6 +37,12 @@ namespace {
         return std::get<T>(config.get_temp_option_value(key));
     }
 
+    // The option runs -100..100 (0 on the screen plane); the renderer takes 0..100 with 50 on it.
+    uint32_t hud_depth_slider(recomp::config::Config &config) {
+        const long percent = std::clamp(std::lround(option_value<double>(config, keys::hud_depth)), -100L, 100L);
+        return static_cast<uint32_t>(50L + std::lround(percent / 2.0));
+    }
+
     uint32_t whole_number(recomp::config::Config &config, const char *key) {
         return static_cast<uint32_t>(std::max(std::lround(option_value<double>(config, key)), 0L));
     }
@@ -59,7 +65,7 @@ void tooie::stereo::push_config_to_renderer() {
     current_frustum_margin.store(mode == StereoMode::Off ? 1.0f : 1.0f + 2.0f * 0.002f * float(separation));
 
     recompui::renderer::set_stereo_config(mode, separation, convergence,
-        whole_number(config, keys::hud_depth),
+        hud_depth_slider(config),
         option_value<bool>(config, keys::auto_convergence),
         comfort_biased,
         whole_number(config, keys::ghost_contrast),
@@ -78,6 +84,7 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
         {StereoMode::SideBySideFull, "SideBySideFull", "SbS (Full)"},
         {StereoMode::TopAndBottom, "TopAndBottom", "TaB"},
         {StereoMode::RowInterlaced, "RowInterlaced", "RowInt"},
+        {StereoMode::RowInterlacedReversed, "RowInterlacedReversed", "RowInt Rev."},
         {StereoMode::ColumnInterlaced, "ColumnInterlaced", "ColInt"},
         {StereoMode::Checkerboard, "Checkerboard", "Checker"},
         {StereoMode::Anaglyph, "Anaglyph", "Anaglyph"},
@@ -92,7 +99,7 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
         "Renders the world from two viewpoints and packs them into a single frame for stereo-capable displays."
         "<br /><br /><recomp-color primary>SbS</recomp-color> and <recomp-color primary>TaB</recomp-color> are for 3D TVs, VR injectors and AR glasses. "
         "<recomp-color primary>SbS (Full)</recomp-color> gives each eye a whole half of the window at its own shape instead of squeezing it: for a 32:9 window (3840x1080, two 16:9 eyes) or a VR viewer set to full SbS. Menus are shown flat in both halves, laid out at half the window's width. "
-        "<recomp-color primary>RowInt</recomp-color>, <recomp-color primary>ColInt</recomp-color> and <recomp-color primary>Checker</recomp-color> alternate the eyes per row, column or pixel cell for passive 3D displays, and work best at the display's native resolution. "
+        "<recomp-color primary>RowInt</recomp-color>, <recomp-color primary>ColInt</recomp-color> and <recomp-color primary>Checker</recomp-color> alternate the eyes per row, column or pixel cell for passive 3D displays, and work best at the display's native resolution. <recomp-color primary>RowInt Rev.</recomp-color> is RowInt with the eyes swapped, for a passive display (or glasses) that shows the depth inside out. "
         "<recomp-color primary>Anaglyph</recomp-color> is for red/cyan glasses. "
         "<recomp-color primary>Cross-eye</recomp-color> is side by side with the eyes swapped, for free viewing by crossing your eyes (X-view)."
 #ifdef _WIN32
@@ -118,8 +125,8 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
     config.add_number_option(
         keys::hud_depth,
         "HUD Depth",
-        "Where the HUD, dialog, and text sit in stereo space. <recomp-color primary>50</recomp-color> places them flat on the screen plane. Lower values push the HUD behind the screen, higher values pop it out toward the viewer.",
-        0, 100, 1, 0, false, 35
+        "Where the HUD, the dialogs and the text sit in stereo space. <recomp-color primary>0</recomp-color> places them flat on the screen plane. Negative values push them behind the screen, positive values bring them out toward you, up to <recomp-color primary>100</recomp-color>. The shift follows Stereo Separation, so a HUD stays flat when the separation is 0.",
+        -100, 100, 1, 0, false, -30
     );
     config.add_bool_option(
         keys::auto_convergence,
