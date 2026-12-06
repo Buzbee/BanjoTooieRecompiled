@@ -151,6 +151,7 @@ void update_gfx(void*) {
         std::fflush(stderr);
     }
     recompinput::handle_events();
+    tooie::stereo::poll_hotkeys();
     int width = 0, height = 0;
     SDL_GetWindowSize(window, &width, &height);
     tooie::visibility::update_display_size(width, height);

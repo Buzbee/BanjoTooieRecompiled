@@ -7,8 +7,13 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <utility>
 #include <variant>
 #include <vector>
+
+#include <SDL.h>
 
 #include "recompui/config.h"
 #include "recompui/renderer.h"
@@ -183,4 +188,75 @@ void tooie::stereo::add_graphics_options(recomp::config::Config &config) {
     for (const char *key : all_options) {
         config.add_option_change_callback(key, on_change);
     }
+}
+
+// Ctrl + arrows slide the separation (left, right) and the convergence (up, down), Ctrl + Page Up and Page Down the HUD
+// depth, and Alt in place of Ctrl takes steps five times as big, so a display can be tuned without the settings. The
+// values go through the options themselves, so the settings show them and the change callback sends them to the
+// renderer. A held combination repeats after a short delay. Called once a frame (src/main.cpp, update_gfx).
+void tooie::stereo::poll_hotkeys() {
+    const Uint8 *keys = SDL_GetKeyboardState(nullptr);
+    if (keys == nullptr) {
+        return;
+    }
+
+    const bool ctrl = (keys[SDL_SCANCODE_LCTRL] != 0) || (keys[SDL_SCANCODE_RCTRL] != 0);
+    const bool alt = (keys[SDL_SCANCODE_LALT] != 0) || (keys[SDL_SCANCODE_RALT] != 0);
+    constexpr int key_count = 6;
+    const bool down[key_count] = {
+        keys[SDL_SCANCODE_LEFT] != 0,
+        keys[SDL_SCANCODE_RIGHT] != 0,
+        keys[SDL_SCANCODE_UP] != 0,
+        keys[SDL_SCANCODE_DOWN] != 0,
+        keys[SDL_SCANCODE_PAGEUP] != 0,
+        keys[SDL_SCANCODE_PAGEDOWN] != 0
+    };
+
+    static bool prev_down[key_count] = {};
+    static Uint32 next_repeat[key_count] = {};
+
+    const Uint32 now = SDL_GetTicks();
+    bool apply[key_count] = {};
+    bool any = false;
+    for (int i = 0; i < key_count; i++) {
+        // The subtraction wraps, so this also holds across SDL_GetTicks' rollover.
+        if (down[i] && (ctrl || alt) && (!prev_down[i] || (int32_t(now - next_repeat[i]) >= 0))) {
+            next_repeat[i] = now + (prev_down[i] ? 80 : 400);
+            apply[i] = true;
+            any = true;
+        }
+        prev_down[i] = down[i];
+    }
+    if (!any) {
+        return;
+    }
+
+    recomp::config::Config &config = recompui::config::get_graphics_config();
+    if (static_cast<StereoMode>(option_value<uint32_t>(config, keys::mode)) == StereoMode::Off) {
+        return;
+    }
+
+    const double separation_step = alt ? 5.0 : 1.0;
+    const double convergence_step = alt ? 2.5 : 0.5;
+    const double hud_depth_step = alt ? 25.0 : 5.0;
+    double separation = option_value<double>(config, keys::separation);
+    double convergence = option_value<double>(config, keys::convergence);
+    double hud_depth = option_value<double>(config, keys::hud_depth);
+    separation += (apply[1] ? separation_step : 0.0) - (apply[0] ? separation_step : 0.0);
+    convergence += (apply[2] ? convergence_step : 0.0) - (apply[3] ? convergence_step : 0.0);
+    hud_depth += (apply[4] ? hud_depth_step : 0.0) - (apply[5] ? hud_depth_step : 0.0);
+    separation = std::clamp(separation, 0.0, 50.0);
+    convergence = std::clamp(convergence, 0.1, 50.0);
+    hud_depth = std::clamp(hud_depth, -100.0, 100.0);
+
+    const std::pair<const char *, double> changes[] = {
+        {keys::separation, separation}, {keys::convergence, convergence}, {keys::hud_depth, hud_depth}
+    };
+    for (const auto &change : changes) {
+        config.set_option_value(change.first, change.second);
+        config.apply_option_value(change.first);
+    }
+    push_config_to_renderer();
+    std::fprintf(stderr, "[stereo] separation %.0f (%.1f%%) convergence %.1f hud depth %.0f%%\n",
+        separation, separation * 0.2, convergence, hud_depth);
 }
