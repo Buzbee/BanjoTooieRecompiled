@@ -166,6 +166,9 @@ The renderer work is ported from
   offset scales with separation like the rest of the HUD.
 * Screen transitions stay flat at screen depth.
 * The game's frustum culling is widened slightly while stereo is on.
+* Hotkeys while playing: **Ctrl** + Left/Right changes Stereo Separation, Ctrl + Up/Down the Stereo Convergence and
+  Ctrl + Page Up/Page Down the HUD Depth. **Alt** instead of Ctrl takes steps five times as big. The settings show the
+  new values.
 * Banjo-Kazooie's game-code patches (HUD tagging, particles, level of detail)
   are not ported, so some Tooie effects may sit at an odd depth.
 

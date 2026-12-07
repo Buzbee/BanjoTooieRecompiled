@@ -12,6 +12,10 @@ namespace tooie::stereo {
     // the saved settings apply from the first frame.
     void push_config_to_renderer();
 
+    // The hotkeys: Ctrl or Alt with the arrows (separation, convergence) and Page Up and Page Down (HUD depth). Call once
+    // a frame.
+    void poll_hotkeys();
+
     // Extra widening for the game's frustum culling planes so that objects seen
     // by only one eye aren't culled. 1.0 when stereo is off. Safe to call from
     // any thread.

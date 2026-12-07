@@ -103,7 +103,7 @@ diff --git a/src/common/rt64_user_configuration.h b/src/common/rt64_user_configu
 index 4857f22..11ef868 100644
 --- a/src/common/rt64_user_configuration.h
 +++ b/src/common/rt64_user_configuration.h
-@@ -83,6 +83,23 @@ namespace RT64 {
+@@ -83,6 +83,26 @@ namespace RT64 {
              OptionCount
          };
  
@@ -121,6 +121,9 @@ index 4857f22..11ef868 100644
 +            // Side by side with each eye kept at its true aspect (no horizontal squeeze): the
 +            // frame is as wide as two eyes, so a 32:9 window fills; a narrower one gets bars.
 +            SideBySideFull,
++            // Row interlaced with the eyes swapped (the left eye on the odd lines), for passive displays whose
++            // polarizer lines run the other way round.
++            RowInterlacedReversed,
 +            OptionCount
 +        };
 +
@@ -173,7 +176,7 @@ index 4857f22..11ef868 100644
  
          UserConfiguration();
          void validate();
-@@ -170,6 +226,19 @@ namespace RT64 {
+@@ -170,6 +226,20 @@ namespace RT64 {
          { UserConfiguration::HardwareResolve::Automatic, "Automatic" }
      });
  
@@ -187,7 +190,8 @@ index 4857f22..11ef868 100644
 +        { UserConfiguration::StereoMode::Anaglyph, "Anaglyph" },
 +        { UserConfiguration::StereoMode::LeiaSR, "LeiaSR" },
 +        { UserConfiguration::StereoMode::CrossEye, "CrossEye" },
-+        { UserConfiguration::StereoMode::SideBySideFull, "SideBySideFull" }
++        { UserConfiguration::StereoMode::SideBySideFull, "SideBySideFull" },
++        { UserConfiguration::StereoMode::RowInterlacedReversed, "RowInterlacedReversed" }
 +    });
 +
      struct ConfigurationJSON {
@@ -2924,7 +2928,7 @@ new file mode 100644
 index 0000000..9094ca5
 --- /dev/null
 +++ b/src/shaders/StereoComposePS.hlsl
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,180 @@
 +//
 +// RT64
 +//
@@ -3045,6 +3049,9 @@ index 0000000..9094ca5
 +        break;
 +    case 3: // Row interlaced: alternate scanlines (even = left, odd = right).
 +        useRight = (uint(pos.y) & 1u) == 1u;
++        break;
++    case 10: // Row interlaced, reversed: even lines = right, odd = left.
++        useRight = (uint(pos.y) & 1u) == 0u;
 +        break;
 +    case 4: // Column interlaced: alternate pixel columns (even = left, odd = right).
 +        useRight = (uint(pos.x) & 1u) == 1u;
