@@ -166,11 +166,16 @@ The renderer work is ported from
 * Full-width screen rectangles are not moved by HUD depth, and the rectangle
   offset scales with separation like the rest of the HUD.
 * Screen transitions stay flat at screen depth.
-* The launcher has depth: the wallpaper sits behind the screen, the option column floats in front of it and its plates
-  step forward one by one, each shifted sideways per eye by its depth times Stereo Separation. The renderer draws the
-  menus a second time, for the right eye, only while a layer has depth. In the settings and other menus nothing has
-  depth, so both eyes show the one picture as before. The wallpaper is drawn 3% wider than the launcher so that its
-  edges do not show behind the screen, which crops it slightly at the top and bottom.
+* The launcher has depth: the wallpaper is cut into layers (`assets/menu_*.png`, each the size of `menu.png` with its
+  own transparency) that stand out in steps: the sky and sea behind the screen, then Kazooie, Mumbo, Banjo and the
+  title in front, with the option column floating in front of the art and its plates stepping forward one by one.
+  Each layer is shifted sideways per eye by its depth times Stereo Separation. The renderer draws the menus a second
+  time, for the right eye, only while a layer has depth. In the settings and other menus nothing has depth, so both
+  eyes show the one picture as before. The layers are cut out of `menu.png` by colour and edge detection, so their
+  outlines are approximate (they are filled in behind each other for about 50 pixels, enough for the largest
+  separation); if any layer file is missing the launcher shows the flat `menu.png` instead, behind the screen. The
+  layers are drawn 3% wider than the launcher so their edges do not show behind the screen, which crops them
+  slightly at the top and bottom.
 * The game's frustum culling is widened slightly while stereo is on.
 * Hotkeys while playing: **Ctrl** + Left/Right changes Stereo Separation, Ctrl + Up/Down the Stereo Convergence and
   Ctrl + Page Up/Page Down the HUD Depth. **Alt** instead of Ctrl takes steps five times as big. The settings show the

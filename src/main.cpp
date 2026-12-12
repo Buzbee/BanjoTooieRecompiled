@@ -446,7 +446,16 @@ void initialize_config() {
 // back, the option column floats in front of it and its plates step forward one by one. Outside a 3D mode, and
 // with Stereo Separation at 0, the launcher is flat as before.
 namespace launcher_depth {
+    // The flat wallpaper (menu.png), used when the layer images below are not there.
     constexpr float wallpaper = -40.0f;
+    // The wallpaper cut into layers (assets/menu_*.png, same size, each with its own transparency), back to front:
+    // the sky and sea behind everything, Kazooie, Mumbo, Banjo, then the title in front, so the art stands out in
+    // steps instead of lying flat on the screen.
+    constexpr float sky = -45.0f;
+    constexpr float kazooie = 10.0f;
+    constexpr float mumbo = 30.0f;
+    constexpr float banjo = 50.0f;
+    constexpr float title = 75.0f;
     constexpr float options = 20.0f;
     // Added to the column's depth, first plate nearest: the plates fan out toward the viewer.
     constexpr float option_step = 5.0f;
@@ -457,7 +466,8 @@ protected:
     std::string_view get_type_name() override { return "Wallpaper"; }
 public:
     Wallpaper(recompui::ResourceId rid, recompui::Element* parent,
-              std::string_view asset, std::string_view registered_name)
+              std::string_view asset, std::string_view registered_name,
+              float depth = launcher_depth::wallpaper)
         : Element(rid, parent, 0, "div", false) {
         // Read the PNG and hand the bytes to the renderer. This must happen
         // before the decorator is instanced; `LoadTexture` flushes the queue
@@ -488,7 +498,7 @@ public:
         set_left(-1.5f, recompui::Unit::Percent);
         set_width(103.0f, recompui::Unit::Percent);
         set_height(100.0f, recompui::Unit::Percent);
-        set_translate_z(launcher_depth::wallpaper, recompui::Unit::Dp);
+        set_translate_z(depth, recompui::Unit::Dp);
 
         // `set_attribute` is protected in recompui::Element and documented as
         // "use ... in inherited classes ... unless it's necessary" -- this is
@@ -501,6 +511,31 @@ public:
 
 // Registered image name for the wallpaper; the '?' keeps `JoinPath` out of it.
 static constexpr const char* kWallpaperImage = "?/tooie/wallpaper";
+
+// The wallpaper's layers, back to front. Each is a PNG the size of menu.png, so they all fill the same box and
+// line up exactly; the depth is what moves them apart in each eye.
+struct WallpaperLayer {
+    const char* asset;
+    const char* registered_name;
+    float depth;
+};
+static constexpr WallpaperLayer kWallpaperLayers[] = {
+    {"menu_bg.png",      "?/tooie/wallpaper_bg",      launcher_depth::sky},
+    {"menu_kazooie.png", "?/tooie/wallpaper_kazooie", launcher_depth::kazooie},
+    {"menu_mumbo.png",   "?/tooie/wallpaper_mumbo",   launcher_depth::mumbo},
+    {"menu_banjo.png",   "?/tooie/wallpaper_banjo",   launcher_depth::banjo},
+    {"menu_title.png",   "?/tooie/wallpaper_title",   launcher_depth::title},
+};
+
+static bool wallpaper_layers_present() {
+    for (const WallpaperLayer& layer : kWallpaperLayers) {
+        std::error_code ec;
+        if (!std::filesystem::exists(recompui::file::get_asset_path(layer.asset), ec)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // Option plates.
 //
@@ -532,8 +567,16 @@ void initialize_launcher_menu(recompui::LauncherMenu* menu) {
     // everything created later paints over it. It is also the element
     // `set_launcher_background_svg` fills, so this is the intended slot.
     if (recompui::Element* background = menu->get_background_container()) {
-        recompui::get_current_context().create_element<Wallpaper>(
-            background, "menu.png", kWallpaperImage);
+        if (wallpaper_layers_present()) {
+            for (const WallpaperLayer& layer : kWallpaperLayers) {
+                recompui::get_current_context().create_element<Wallpaper>(
+                    background, layer.asset, layer.registered_name, layer.depth);
+            }
+        }
+        else {
+            recompui::get_current_context().create_element<Wallpaper>(
+                background, "menu.png", kWallpaperImage);
+        }
     }
 
     const auto& game = supported_games.front();
