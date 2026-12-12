@@ -26,10 +26,10 @@ PATCHES = os.path.join(ROOT, "patches")
 # (submodule path, patch files in the order they apply).
 DEPS = [
     ("lib/N64ModernRuntime", ["N64ModernRuntime.patch"]),
-    ("lib/rt64", ["rt64.patch", "rt64_stereo.patch", "rt64_rice.patch"]),
+    ("lib/rt64", ["rt64.patch", "rt64_stereo.patch", "rt64_stereo_ui_depth.patch", "rt64_rice.patch"]),
     ("lib/rt64/src/contrib/plume", ["plume_stereo.patch"]),
     ("lib/N64Recomp", ["N64Recomp.patch"]),
-    ("lib/RecompFrontend", ["RecompFrontend_stereo.patch"]),
+    ("lib/RecompFrontend", ["RecompFrontend_stereo.patch", "RecompFrontend_stereo_ui_depth.patch"]),
 ]
 
 

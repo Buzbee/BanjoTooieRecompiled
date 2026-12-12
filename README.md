@@ -87,8 +87,9 @@ three**, and the stereoscopic 3D patches are needed to build the port:
   content-skip output writing.
 * **Stereoscopic 3D** — `rt64_stereo.patch` (two-eye rendering, applied on top
   of `rt64.patch`), `plume_stereo.patch` (a texture readback `rt64` needs, in
-  its nested `plume` submodule) and `RecompFrontend_stereo.patch` (passes the
-  settings to the renderer). See "Stereoscopic 3D" below.
+  its nested `plume` submodule), `RecompFrontend_stereo.patch` (passes the
+  settings to the renderer) and the two `*_stereo_ui_depth.patch` files (the
+  menus' depth, below). See "Stereoscopic 3D" below.
 * **Live texture pack matching** — `rt64_rice.patch` (applied on top of the two
   above). See "Texture packs" below.
 
@@ -165,6 +166,11 @@ The renderer work is ported from
 * Full-width screen rectangles are not moved by HUD depth, and the rectangle
   offset scales with separation like the rest of the HUD.
 * Screen transitions stay flat at screen depth.
+* The launcher has depth: the wallpaper sits behind the screen, the option column floats in front of it and its plates
+  step forward one by one, each shifted sideways per eye by its depth times Stereo Separation. The renderer draws the
+  menus a second time, for the right eye, only while a layer has depth. In the settings and other menus nothing has
+  depth, so both eyes show the one picture as before. The wallpaper is drawn 3% wider than the launcher so that its
+  edges do not show behind the screen, which crops it slightly at the top and bottom.
 * The game's frustum culling is widened slightly while stereo is on.
 * Hotkeys while playing: **Ctrl** + Left/Right changes Stereo Separation, Ctrl + Up/Down the Stereo Convergence and
   Ctrl + Page Up/Page Down the HUD Depth. **Alt** instead of Ctrl takes steps five times as big. The settings show the

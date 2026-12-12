@@ -1,0 +1,187 @@
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+index 5ecd81b..a0a5383 100644
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -18,6 +18,11 @@
+ #endif
+ 
+ namespace RT64 {
++    // The pixels an eye's UI picture shifts per pixel of a layer's depth, per unit of the separation
++    // fraction (the default separation of 0.02 gives 0.1): a layer 100 dp in front of the screen then
++    // sits 20 px (at 1080p) from where it would be, between the eyes.
++    static constexpr float kUIDepthPerSeparation = 5.0f;
++
+     // TOOIE_FRAMELOG=1 writes presenttimes.csv: one row per presented frame
+     // with the time since the previous present. Timing only.
+     static void logPresentTime() {
+@@ -704,11 +709,16 @@ namespace RT64 {
+                             SetRenderHookUILayout(RenderHookUILayout::Whole);
+                             break;
+                         }
+-                        if ((stereoUITexture == nullptr) || (stereoUITextureWidth != uiWidth) || (stereoUITextureHeight != uiHeight)) {
++                        if ((stereoUITexture == nullptr) || (stereoUITextureRight == nullptr) || (stereoUITextureWidth != uiWidth) || (stereoUITextureHeight != uiHeight)) {
+                             RenderClearValue uiClear = RenderClearValue::Color(RenderColor(0.0f, 0.0f, 0.0f, 0.0f), RenderFormat::B8G8R8A8_UNORM);
++                            stereoUIFramebuffer.reset();
++                            stereoUIFramebufferRight.reset();
+                             stereoUITexture = ext.device->createTexture(RenderTextureDesc::ColorTarget(uiWidth, uiHeight, RenderFormat::B8G8R8A8_UNORM, RenderMultisampling(), &uiClear));
+                             const RenderTexture *uiColorAttachment = stereoUITexture.get();
+                             stereoUIFramebuffer = ext.device->createFramebuffer(RenderFramebufferDesc(&uiColorAttachment, 1));
++                            stereoUITextureRight = ext.device->createTexture(RenderTextureDesc::ColorTarget(uiWidth, uiHeight, RenderFormat::B8G8R8A8_UNORM, RenderMultisampling(), &uiClear));
++                            const RenderTexture *uiColorAttachmentRight = stereoUITextureRight.get();
++                            stereoUIFramebufferRight = ext.device->createFramebuffer(RenderFramebufferDesc(&uiColorAttachmentRight, 1));
+                             stereoUITextureWidth = uiWidth;
+                             stereoUITextureHeight = uiHeight;
+                         }
+@@ -722,19 +732,36 @@ namespace RT64 {
+                         commandList->setFramebuffer(stereoUIFramebuffer.get());
+                         commandList->clearColor(0, RenderColor(0.0f, 0.0f, 0.0f, 0.0f));
+ 
++                        // The UI's layers can sit at different depths: each eye's picture shifts a layer
++                        // sideways by its depth, scaled by the separation. The left eye is drawn first and
++                        // reports whether any layer has depth; if none does, both eyes show the one picture.
++                        const float uiDepthScale = stereoSeparationFraction(ext.sharedResources->userConfig.stereoSeparation) * kUIDepthPerSeparation;
++                        SetRenderHookUIUsesDepth(false);
++                        SetRenderHookUIEye(RenderHookUIEye::Left, uiDepthScale);
+                         drawHook(commandList, stereoUIFramebuffer.get());
++                        const bool uiHasDepth = GetRenderHookUIUsesDepth();
+ 
+                         // Switch back to the swap chain, transition the UI
+                         // texture to SHADER_READ, and run the alpha-blended
+                         // overlay pass through the StereoCompose pipeline.
+                         commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(stereoUITexture.get(), RenderTextureLayout::SHADER_READ));
++
++                        if (uiHasDepth) {
++                            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(stereoUITextureRight.get(), RenderTextureLayout::COLOR_WRITE));
++                            commandList->setFramebuffer(stereoUIFramebufferRight.get());
++                            commandList->clearColor(0, RenderColor(0.0f, 0.0f, 0.0f, 0.0f));
++                            SetRenderHookUIEye(RenderHookUIEye::Right, uiDepthScale);
++                            drawHook(commandList, stereoUIFramebufferRight.get());
++                            commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(stereoUITextureRight.get(), RenderTextureLayout::SHADER_READ));
++                        }
++                        SetRenderHookUIEye(RenderHookUIEye::Mono, 0.0f);
+                         commandList->setFramebuffer(swapChainFramebuffer);
+ 
+                         StereoRenderer::RenderParams overlayParams;
+                         overlayParams.device = ext.device;
+                         overlayParams.commandList = commandList;
+                         overlayParams.leftTexture = stereoUITexture.get();
+-                        overlayParams.rightTexture = stereoUITexture.get();
++                        overlayParams.rightTexture = uiHasDepth ? stereoUITextureRight.get() : stereoUITexture.get();
+                         overlayParams.swapChain = ext.swapChain;
+                         overlayParams.shaderLibrary = ext.shaderLibrary;
+                         overlayParams.textureFormat = RenderFormat::B8G8R8A8_UNORM;
+@@ -755,6 +782,7 @@ namespace RT64 {
+                     }
+                     else {
+                         SetRenderHookUILayout(RenderHookUILayout::Whole);
++                        SetRenderHookUIEye(RenderHookUIEye::Mono, 0.0f);
+                         drawHook(commandList, swapChainFramebuffer);
+                     }
+                 }
+diff --git a/src/hle/rt64_present_queue.h b/src/hle/rt64_present_queue.h
+index 8386ff8..3cb2b76 100644
+--- a/src/hle/rt64_present_queue.h
++++ b/src/hle/rt64_present_queue.h
+@@ -65,6 +65,9 @@ namespace RT64 {
+         std::unique_ptr<RenderFramebuffer> stereoUIFramebuffer;
+         uint32_t stereoUITextureWidth = 0;
+         uint32_t stereoUITextureHeight = 0;
++        // The right eye's UI, drawn only while the UI's layers have depth.
++        std::unique_ptr<RenderTexture> stereoUITextureRight;
++        std::unique_ptr<RenderFramebuffer> stereoUIFramebufferRight;
+         // LeiaSR intermediate: a desktop-resolution SbS-packed texture that
+         // the stereo compose pass writes to, and that the lenticular weaver
+         // reads from. Re-allocated when desktop resolution changes. Only
+diff --git a/src/render/rt64_stereo_renderer.cpp b/src/render/rt64_stereo_renderer.cpp
+index 314bf7e..d73cd47 100644
+--- a/src/render/rt64_stereo_renderer.cpp
++++ b/src/render/rt64_stereo_renderer.cpp
+@@ -51,7 +51,9 @@ namespace RT64 {
+         // For the UI overlay we bind the same texture to both eye slots so the
+         // shader's SbS/TaB/Interlaced logic naturally mirrors the UI across
+         // halves/rows.
+-        RenderTexture *rightForBind = p.isUIOverlay ? p.leftTexture : p.rightTexture;
++        // The UI has a picture per eye when its layers have depth, and the caller binds the same one
++        // twice when they don't.
++        RenderTexture *rightForBind = (p.isUIOverlay && (p.rightTexture == nullptr)) ? p.leftTexture : p.rightTexture;
+         activeSet->setTexture(activeSet->gLeftEye, p.leftTexture, RenderTextureLayout::SHADER_READ);
+         activeSet->setTexture(activeSet->gRightEye, rightForBind, RenderTextureLayout::SHADER_READ);
+ 
+diff --git a/src/rhi/rt64_render_hooks.cpp b/src/rhi/rt64_render_hooks.cpp
+index 93f954f..7e5bede 100644
+--- a/src/rhi/rt64_render_hooks.cpp
++++ b/src/rhi/rt64_render_hooks.cpp
+@@ -22,6 +22,31 @@ namespace RT64 {
+         uiLayout.store(layout);
+     }
+ 
++    static std::atomic<RenderHookUIEye> uiEye{RenderHookUIEye::Mono};
++    static std::atomic<float> uiDepthScale{0.0f};
++    static std::atomic<bool> uiUsesDepth{false};
++
++    RenderHookUIEye GetRenderHookUIEye() {
++        return uiEye.load(std::memory_order_relaxed);
++    }
++
++    float GetRenderHookUIDepthScale() {
++        return uiDepthScale.load(std::memory_order_relaxed);
++    }
++
++    void SetRenderHookUIEye(RenderHookUIEye eye, float depthScale) {
++        uiDepthScale.store(depthScale, std::memory_order_relaxed);
++        uiEye.store(eye, std::memory_order_relaxed);
++    }
++
++    bool GetRenderHookUIUsesDepth() {
++        return uiUsesDepth.load(std::memory_order_relaxed);
++    }
++
++    void SetRenderHookUIUsesDepth(bool usesDepth) {
++        uiUsesDepth.store(usesDepth, std::memory_order_relaxed);
++    }
++
+     RenderHookInit *GetRenderHookInit() {
+         return init;
+     }
+diff --git a/src/rhi/rt64_render_hooks.h b/src/rhi/rt64_render_hooks.h
+index 2bd417a..5d854ad 100644
+--- a/src/rhi/rt64_render_hooks.h
++++ b/src/rhi/rt64_render_hooks.h
+@@ -29,4 +29,19 @@ namespace RT64 {
+ 
+     RenderHookUILayout GetRenderHookUILayout();
+     void SetRenderHookUILayout(RenderHookUILayout layout);
++
++    // Which eye the UI draw is for. The UI is drawn once with Mono outside stereo; in stereo it is drawn
++    // for the Left eye and, when its layers have depth (UsesDepth, set by the UI during the Left draw),
++    // again for the Right eye. DepthScale is the pixels an eye's picture shifts per pixel of depth.
++    enum class RenderHookUIEye {
++        Mono,
++        Left,
++        Right
++    };
++
++    RenderHookUIEye GetRenderHookUIEye();
++    float GetRenderHookUIDepthScale();
++    void SetRenderHookUIEye(RenderHookUIEye eye, float depthScale);
++    bool GetRenderHookUIUsesDepth();
++    void SetRenderHookUIUsesDepth(bool usesDepth);
+ };
+diff --git a/src/shaders/StereoComposePS.hlsl b/src/shaders/StereoComposePS.hlsl
+index c755eb4..db32116 100644
+--- a/src/shaders/StereoComposePS.hlsl
++++ b/src/shaders/StereoComposePS.hlsl
+@@ -152,7 +152,12 @@ float4 PSMain(in float4 pos : SV_Position, in float2 uv : TEXCOORD0) : SV_TARGET
+         // screen would blank out. Sidestep the mix in UI mode and return the
+         // UI sample untouched so the overlay blends normally.
+         if (gConstants.useUIOverlayMode != 0) {
+-            float4 uiColor = SampleEye(gLeftEye, leftSampleUv);
++            // The UI has a picture per eye when its layers have depth. Half-colour mix: red from the
++            // left eye's UI, green and blue from the right's, so a flat UI (both eyes the same) comes
++            // out in its own colours, and the alpha is the more opaque of the two.
++            const float4 uiLeft = SampleEye(gLeftEye, leftSampleUv);
++            const float4 uiRight = SampleEye(gRightEye, rightSampleUv);
++            float4 uiColor = float4(uiLeft.r, uiRight.g, uiRight.b, max(uiLeft.a, uiRight.a));
+             uiColor.rgb = GhostReduce(uiColor.rgb);
+             return uiColor;
+         }

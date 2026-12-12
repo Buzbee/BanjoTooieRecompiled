@@ -440,6 +440,18 @@ void initialize_config() {
 // RmlUi's `<img>` has no `object-fit`, so it would stretch the image to the
 // element box. A decorated div with `cover` scales and crops instead, which
 // stays correct at any window aspect ratio.
+//
+// Depth of the launcher's layers in stereoscopic 3D, in dp: positive is toward the viewer, negative behind the
+// screen. Each eye's picture shifts a layer sideways by its depth times the separation, so the wallpaper sits
+// back, the option column floats in front of it and its plates step forward one by one. Outside a 3D mode, and
+// with Stereo Separation at 0, the launcher is flat as before.
+namespace launcher_depth {
+    constexpr float wallpaper = -40.0f;
+    constexpr float options = 20.0f;
+    // Added to the column's depth, first plate nearest: the plates fan out toward the viewer.
+    constexpr float option_step = 5.0f;
+}
+
 class Wallpaper : public recompui::Element {
 protected:
     std::string_view get_type_name() override { return "Wallpaper"; }
@@ -469,11 +481,14 @@ public:
 
         // A div has no content, so its auto height is 0 and the decorator would
         // have nothing to paint into. Fill the parent explicitly.
+        // Slightly larger than the launcher on each side: behind the screen the two eyes see the wallpaper shifted
+        // opposite ways, and the extra width keeps the edge of the picture from showing the background colour.
         set_position(recompui::Position::Absolute);
         set_top(0.0f);
-        set_left(0.0f);
-        set_width(100.0f, recompui::Unit::Percent);
+        set_left(-1.5f, recompui::Unit::Percent);
+        set_width(103.0f, recompui::Unit::Percent);
         set_height(100.0f, recompui::Unit::Percent);
+        set_translate_z(launcher_depth::wallpaper, recompui::Unit::Dp);
 
         // `set_attribute` is protected in recompui::Element and documented as
         // "use ... in inherited classes ... unless it's necessary" -- this is
@@ -538,8 +553,14 @@ void initialize_launcher_menu(recompui::LauncherMenu* menu) {
     // from the frame). Narrow it so the buttons read as a column rather than a
     // band.
     game_options->set_width(30.0f, recompui::Unit::Percent);
+    game_options->set_translate_z(launcher_depth::options, recompui::Unit::Dp);
 
-    for (recompui::GameOption* option : game_options->get_options()) {
+    const auto& launcher_options = game_options->get_options();
+    const size_t option_count = launcher_options.size();
+    float plate_depth = launcher_depth::option_step * static_cast<float>(option_count > 0 ? option_count - 1 : size_t{0});
+    for (recompui::GameOption* option : launcher_options) {
+        option->set_translate_z(plate_depth, recompui::Unit::Dp);
+        plate_depth -= launcher_depth::option_step;
         // BanjoRecomp's menu text: family, size and tracking all come from its
         // launcher_animation.cpp (set_font_family("Suplexmentary Comic NC"),
         // label set_font_size(56), set_letter_spacing(4)). The plates have an
