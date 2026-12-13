@@ -57,6 +57,7 @@
 #include "register_overlays.hpp"
 #include "rom_decompression.hpp"
 #include "stereo.hpp"
+#include "monitor.hpp"
 #include "tooie_visibility.hpp"
 
 #ifdef _WIN32
@@ -152,6 +153,7 @@ void update_gfx(void*) {
     }
     recompinput::handle_events();
     tooie::stereo::poll_hotkeys();
+    tooie::monitor::poll(window);
     int width = 0, height = 0;
     SDL_GetWindowSize(window, &width, &height);
     tooie::visibility::update_display_size(width, height);
@@ -407,6 +409,7 @@ void initialize_config() {
     recompui::config::create_general_tab(general_options);
     recomp::config::Config &graphics_config = recompui::config::create_graphics_tab();
     tooie::stereo::add_graphics_options(graphics_config);
+    tooie::monitor::add_graphics_options(graphics_config);
     recompui::config::create_controls_tab();
     recompui::config::create_sound_tab();
     tooie::game::create_config_tab();

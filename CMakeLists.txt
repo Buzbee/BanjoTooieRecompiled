@@ -144,6 +144,7 @@ set(SOURCES
     ${CMAKE_SOURCE_DIR}/src/rom_decompression.cpp
     ${CMAKE_SOURCE_DIR}/src/game_options.cpp
     ${CMAKE_SOURCE_DIR}/src/stereo.cpp
+    ${CMAKE_SOURCE_DIR}/src/monitor.cpp
     ${CMAKE_SOURCE_DIR}/rsp/n_aspMain.cpp
     # Banjo-Tooie is a CIC-NUS-6105 cartridge: the PIF challenge/response
     # protection is checked at runtime, so the SI DMA path needs the same
