@@ -20,6 +20,10 @@ namespace tooie::stereo {
     // by only one eye aren't culled. 1.0 when stereo is off. Safe to call from
     // any thread.
     float frustum_margin();
+
+    // The aspect ratio RT64 draws each eye at for a display of this aspect: half of it with SbS (Full), at most 16:9
+    // with the other stereo modes, and the display's own with stereo off. Safe to call from any thread.
+    float eye_aspect_ratio(float display_aspect);
 }
 
 #endif
