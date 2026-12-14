@@ -1,11 +1,11 @@
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 5ecd81b..a0a5383 100644
+index 966b037..3d1a6dd 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
-@@ -18,6 +18,11 @@
- #endif
+@@ -178,6 +178,11 @@ namespace RT64 {
+         }
+     }
  
- namespace RT64 {
 +    // The pixels an eye's UI picture shifts per pixel of a layer's depth, per unit of the separation
 +    // fraction (the default separation of 0.02 gives 0.1): a layer 100 dp in front of the screen then
 +    // sits 20 px (at 1080p) from where it would be, between the eyes.
@@ -14,7 +14,7 @@ index 5ecd81b..a0a5383 100644
      // TOOIE_FRAMELOG=1 writes presenttimes.csv: one row per presented frame
      // with the time since the previous present. Timing only.
      static void logPresentTime() {
-@@ -704,11 +709,16 @@ namespace RT64 {
+@@ -867,11 +872,16 @@ namespace RT64 {
                              SetRenderHookUILayout(RenderHookUILayout::Whole);
                              break;
                          }
@@ -32,7 +32,7 @@ index 5ecd81b..a0a5383 100644
                              stereoUITextureWidth = uiWidth;
                              stereoUITextureHeight = uiHeight;
                          }
-@@ -722,19 +732,36 @@ namespace RT64 {
+@@ -885,19 +895,36 @@ namespace RT64 {
                          commandList->setFramebuffer(stereoUIFramebuffer.get());
                          commandList->clearColor(0, RenderColor(0.0f, 0.0f, 0.0f, 0.0f));
  
@@ -70,7 +70,7 @@ index 5ecd81b..a0a5383 100644
                          overlayParams.swapChain = ext.swapChain;
                          overlayParams.shaderLibrary = ext.shaderLibrary;
                          overlayParams.textureFormat = RenderFormat::B8G8R8A8_UNORM;
-@@ -755,6 +782,7 @@ namespace RT64 {
+@@ -918,6 +945,7 @@ namespace RT64 {
                      }
                      else {
                          SetRenderHookUILayout(RenderHookUILayout::Whole);
