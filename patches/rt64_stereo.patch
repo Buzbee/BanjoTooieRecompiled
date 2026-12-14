@@ -841,18 +841,6 @@ index acaf499..07a5cc5 100644
              projectionProcessor.process(projParams);
              projectionProcessor.upload(projParams);
              uploadProjections = true;
-@@ -680,6 +744,11 @@ namespace RT64 {
-                         continue;
-                     }
- 
-+            // The depth sampler takes at most one framebuffer pair per pass:
-+            // only the world pair carries usable depth, and every extra submit
-+            // advances the readback ring so the fetch stops lining up with the
-+            // copy.
-+            bool stereoDepthSampledThisPass = false;
-                     // Submit RT shaders if it's an RT proj.
-                     for (uint32_t d = 0; d < proj.gameCallCount; d++) {
-                         const GameCall &call = proj.gameCalls[d];
 @@ -801,6 +870,32 @@ namespace RT64 {
                      drawParams.postBlendNoise = workloadConfig.postBlendNoise;
                      drawParams.postBlendNoiseNegative = workloadConfig.postBlendNoiseNegative;
@@ -886,6 +874,18 @@ index acaf499..07a5cc5 100644
                      framebufferRenderer->addFramebuffer(drawParams);
                  }
                  
+@@ -869,6 +938,11 @@ namespace RT64 {
+             // Record all framebuffer pairs.
+             uint32_t framebufferIndex = 0;
+             RenderTarget *btShadowTarget = nullptr;
++            // The depth sampler takes at most one framebuffer pair per pass:
++            // only the world pair carries usable depth, and every extra submit
++            // advances the readback ring so the fetch stops lining up with the
++            // copy.
++            bool stereoDepthSampledThisPass = false;
+             for (uint32_t f = 0; f < fbPairCount; f++) {
+                 const FramebufferPair &fbPair = workload.fbPairs[f];
+                 bool validTargets = getTargetsFromPair(f);
 @@ -1022,6 +1117,90 @@ namespace RT64 {
                          ext.workloadGraphicsWorker->commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(chosenTarget->texture.get(), RenderTextureLayout::SHADER_READ));
                      }
