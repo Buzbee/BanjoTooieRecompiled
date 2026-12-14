@@ -33,16 +33,66 @@ void tooie::monitor::add_graphics_options(recomp::config::Config &config) {
     );
 }
 
+namespace {
+    // Put the window on the monitor with these bounds. A window that fills its monitor (a borderless fullscreen the
+    // renderer made itself, which SDL does not flag as fullscreen, or one at least as big as its display) is resized to
+    // fill the new monitor, so a window that was as wide as one display is not left centred and cut off on another.
+    // Any other window is centred and shrunk to fit.
+    void move_to(SDL_Window *window, int index, const SDL_Rect &bounds) {
+        const Uint32 flags = SDL_GetWindowFlags(window);
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+
+        if ((flags & SDL_WINDOW_FULLSCREEN) != 0) {
+            // An SDL fullscreen window follows the display it is on: leave fullscreen, move onto the other display, go back.
+            const Uint32 fullscreen_mode = flags & SDL_WINDOW_FULLSCREEN_DESKTOP;
+            SDL_SetWindowFullscreen(window, 0);
+            SDL_GetWindowSize(window, &width, &height);
+            SDL_SetWindowPosition(window, bounds.x + std::max((bounds.w - width) / 2, 0), bounds.y + std::max((bounds.h - height) / 2, 0));
+            SDL_SetWindowFullscreen(window, fullscreen_mode);
+            return;
+        }
+
+        bool fills_display = (flags & SDL_WINDOW_BORDERLESS) != 0;
+        SDL_Rect current{};
+        const int current_index = SDL_GetWindowDisplayIndex(window);
+        if (current_index >= 0 && SDL_GetDisplayBounds(current_index, &current) == 0) {
+            fills_display = fills_display || (width >= current.w && height >= current.h);
+        }
+
+        if (fills_display) {
+            SDL_SetWindowPosition(window, bounds.x, bounds.y);
+            SDL_SetWindowSize(window, bounds.w, bounds.h);
+            SDL_SetWindowPosition(window, bounds.x, bounds.y);
+        }
+        else {
+            width = std::min(width, bounds.w);
+            height = std::min(height, bounds.h);
+            SDL_SetWindowSize(window, width, height);
+            SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(index), SDL_WINDOWPOS_CENTERED_DISPLAY(index));
+        }
+    }
+}
+
 void tooie::monitor::poll(SDL_Window *window) {
+    // The window is moved when the setting changes and again for the first few seconds, because the renderer can
+    // put the window into fullscreen on the display it was on after the first move.
     static int last_applied = -1;
+    static int settle_polls = 0;
+    constexpr int settle_poll_count = 600;
     if (window == nullptr) {
         return;
     }
     const int wanted = applied_monitor();
-    if (wanted == last_applied) {
+    if (wanted != last_applied) {
+        last_applied = wanted;
+        settle_polls = 0;
+    }
+    else if (settle_polls >= settle_poll_count) {
         return;
     }
-    last_applied = wanted;
+    settle_polls++;
     if (wanted == 0) {
         return;
     }
@@ -52,29 +102,19 @@ void tooie::monitor::poll(SDL_Window *window) {
         return;
     }
     const int index = std::min(wanted, displays) - 1;
-    if (SDL_GetWindowDisplayIndex(window) == index) {
-        return;
-    }
-
     SDL_Rect bounds{};
     if (SDL_GetDisplayBounds(index, &bounds) != 0) {
         std::fprintf(stderr, "[monitor] no bounds for display %d: %s\n", index, SDL_GetError());
         return;
     }
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    const bool on_monitor = SDL_GetWindowDisplayIndex(window) == index && width <= bounds.w && height <= bounds.h;
+    if (on_monitor) {
+        return;
+    }
 
-    const Uint32 flags = SDL_GetWindowFlags(window);
-    if ((flags & SDL_WINDOW_FULLSCREEN) != 0) {
-        // A fullscreen window follows the display it is on: leave fullscreen, move onto the other display, go back.
-        const Uint32 fullscreen_mode = flags & SDL_WINDOW_FULLSCREEN_DESKTOP;
-        int width = 0;
-        int height = 0;
-        SDL_SetWindowFullscreen(window, 0);
-        SDL_GetWindowSize(window, &width, &height);
-        SDL_SetWindowPosition(window, bounds.x + std::max((bounds.w - width) / 2, 0), bounds.y + std::max((bounds.h - height) / 2, 0));
-        SDL_SetWindowFullscreen(window, fullscreen_mode);
-    }
-    else {
-        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(index), SDL_WINDOWPOS_CENTERED_DISPLAY(index));
-    }
-    std::fprintf(stderr, "[monitor] window moved to monitor %d of %d\n", index + 1, displays);
+    move_to(window, index, bounds);
+    std::fprintf(stderr, "[monitor] window moved to monitor %d of %d (%dx%d at %d,%d)\n", index + 1, displays, bounds.w, bounds.h, bounds.x, bounds.y);
 }
