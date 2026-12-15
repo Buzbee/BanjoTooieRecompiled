@@ -1,0 +1,103 @@
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+index 4188e96..d31cdbd 100644
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -19,6 +19,7 @@ extern "C" double (*g_bt_rt64_harness_seconds)();
+ #include "shared/rt64_texture_copy.h"
+ #include "render/rt64_projection_processor.h"
+ #include "render/rt64_stereo_depth_sampler.h"
++#include "render/rt64_stereo_diag.h"
+ #include "render/rt64_stereo_renderer.h"
+ 
+ #include <algorithm>
+@@ -364,7 +365,7 @@ namespace RT64 {
+         const bool aspectRatioAdjustment = (abs(workloadConfig.aspectRatioScale - 1.0f) > 1e-6f);
+         const auto stereoMode = ext.sharedResources->userConfig.stereoMode;
+         const bool stereoActive = (stereoMode != UserConfiguration::StereoMode::Off);
+-        const bool processProjections = aspectRatioAdjustment || prevFrame.matched || curFrame.isDebuggerCameraEnabled(*this) || stereoActive;
++        const bool processProjections = aspectRatioAdjustment || prevFrame.matched || curFrame.isDebuggerCameraEnabled(*this) || (stereoActive && ((stereoDiagMask() & 4u) == 0));
+         bool uploadProjections = false;
+         if (processProjections) {
+             ProjectionProcessor::ProcessParams projParams;
+@@ -1588,7 +1589,8 @@ namespace RT64 {
+                             rightOverride = single.get();
+                             rightModifier = 0x8000u;
+                         }
+-                        threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, curFrameWeight, prevFrameWeight, deltaTimeMs,
++                        const bool rightNoInterp = ((stereoDiagMask() & 1u) != 0);
++                        threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, rightNoInterp ? 1.0f : curFrameWeight, rightNoInterp ? 0.0f : prevFrameWeight, deltaTimeMs,
+                             interpolationTargetKey, interpolationTargetFbPairIndex, rightOverride, rightModifier, velocityUploaderUsed, false /* extras already uploaded by left pass */, tileInterpolationUsed, lookAtInterpolationUsed,
+                             StereoEye::Right);
+                     }
+diff --git a/src/render/rt64_projection_processor.cpp b/src/render/rt64_projection_processor.cpp
+index 7fffaa7..0b76ad9 100644
+--- a/src/render/rt64_projection_processor.cpp
++++ b/src/render/rt64_projection_processor.cpp
+@@ -9,6 +9,7 @@
+ #include <cstring>
+ 
+ #include "common/rt64_math.h"
++#include "render/rt64_stereo_diag.h"
+ #include "hle/rt64_workload_queue.h"
+ 
+ #include <atomic>
+@@ -631,11 +632,18 @@ namespace RT64 {
+                         applyStereoHudShift(adjustedPrevProj, p.stereoEye, p.stereoHudDepth, p.stereoSeparation, isOrtho, matchOrthoScale);
+                     }
+                 }
+-                viewMatrix = rigidBody->lerp(p.curFrameWeight, *prevViewMatrix, curViewTransform, true);
+-                prevViewTransform = rigidBody->lerp(p.prevFrameWeight, *prevViewMatrix, curViewTransform, true);
++                if ((p.stereoMode != UserConfiguration::StereoMode::Off) && ((stereoDiagMask() & 2u) != 0)) {
++                    // TEMPORARY diagnostic (TOOIE_STEREO_DIAG & 2): the camera is not interpolated.
++                    viewMatrix = curViewTransform;
++                    prevViewTransform = curViewTransform;
++                }
++                else {
++                    viewMatrix = rigidBody->lerp(p.curFrameWeight, *prevViewMatrix, curViewTransform, true);
++                    prevViewTransform = rigidBody->lerp(p.prevFrameWeight, *prevViewMatrix, curViewTransform, true);
++                }
+ 
+                 // We only interpolate the projection if the view matrix has been interpolated.
+-                const bool interpolateProjection = rigidBody->lerpTranslation || rigidBody->lerpRotation;
++                const bool interpolateProjection = (rigidBody->lerpTranslation || rigidBody->lerpRotation) && !((p.stereoMode != UserConfiguration::StereoMode::Off) && ((stereoDiagMask() & 2u) != 0));
+                 traceInterpolateProjection = interpolateProjection;
+                 if (interpolateProjection) {
+                     projMatrix = lerpMatrix(adjustedPrevProj, curProjTransform, p.curFrameWeight);
+diff --git a/src/render/rt64_stereo_diag.h b/src/render/rt64_stereo_diag.h
+new file mode 100644
+index 0000000..a4ff022
+--- /dev/null
++++ b/src/render/rt64_stereo_diag.h
+@@ -0,0 +1,32 @@
++//
++// RT64
++//
++
++#pragma once
++
++#include <cstdint>
++#include <cstdlib>
++
++namespace RT64 {
++    // TEMPORARY diagnostic for the blur wave that shows in stereo with interpolation on. TOOIE_STEREO_DIAG is a
++    // bitmask read once at start:
++    //   1: the right eye is drawn from the current frame, with no interpolation (the left eye still is).
++    //   2: the camera (view and projection) is not interpolated while stereo is on, in both eyes.
++    //   4: projections are not forced on for stereo; frames the game would not otherwise process draw as in mono.
++    // Remove once the cause is found.
++    inline uint32_t stereoDiagMask() {
++        static const uint32_t mask = []() {
++#           ifdef _MSC_VER
++#               pragma warning(push)
++#               pragma warning(disable: 4996)
++#           endif
++            const char *value = std::getenv("TOOIE_STEREO_DIAG");
++#           ifdef _MSC_VER
++#               pragma warning(pop)
++#           endif
++            return (value != nullptr) ? uint32_t(std::strtoul(value, nullptr, 10)) : 0u;
++        }();
++
++        return mask;
++    }
++}
