@@ -87,8 +87,9 @@ three**, and the stereoscopic 3D patches are needed to build the port:
   content-skip output writing.
 * **Stereoscopic 3D** — `rt64_stereo.patch` (two-eye rendering, applied on top
   of `rt64.patch`), `plume_stereo.patch` (a texture readback `rt64` needs, in
-  its nested `plume` submodule) and `RecompFrontend_stereo.patch` (passes the
-  settings to the renderer). See "Stereoscopic 3D" below.
+  its nested `plume` submodule), `RecompFrontend_stereo.patch` (passes the
+  settings to the renderer) and the two `*_stereo_ui_depth.patch` files (the
+  menus' depth, below). See "Stereoscopic 3D" below.
 * **Live texture pack matching** — `rt64_rice.patch` (applied on top of the two
   above). See "Texture packs" below.
 
@@ -165,6 +166,16 @@ The renderer work is ported from
 * Full-width screen rectangles are not moved by HUD depth, and the rectangle
   offset scales with separation like the rest of the HUD.
 * Screen transitions stay flat at screen depth.
+* The launcher has depth: the wallpaper is cut into layers (`assets/menu_*.png`, each the size of `menu.png` with its
+  own transparency) that stand out in steps: the sky and sea behind the screen, then Kazooie, Mumbo, Banjo and the
+  title in front, with the option column floating in front of the art and its plates stepping forward one by one.
+  Each layer is shifted sideways per eye by its depth times Stereo Separation. The renderer draws the menus a second
+  time, for the right eye, only while a layer has depth. In the settings and other menus nothing has depth, so both
+  eyes show the one picture as before. The layers are cut out of `menu.png` by colour and edge detection, so their
+  outlines are approximate (they are filled in behind each other for about 50 pixels, enough for the largest
+  separation); if any layer file is missing the launcher shows the flat `menu.png` instead, behind the screen. The
+  layers are drawn 3% wider than the launcher so their edges do not show behind the screen, which crops them
+  slightly at the top and bottom.
 * The game's frustum culling is widened slightly while stereo is on.
 * Hotkeys while playing: **Ctrl** + Left/Right changes Stereo Separation, Ctrl + Up/Down the Stereo Convergence and
   Ctrl + Page Up/Page Down the HUD Depth. **Alt** instead of Ctrl takes steps five times as big. The settings show the
@@ -224,9 +235,13 @@ outright with `D8021: invalid numeric argument '/Wno-unused-parameter'`.
 
 **Windows:**
 
-* **clang-cl** (LLVM) **19 or newer**. MSVC 14.44's standard library rejects
-  older clang with `STL1000: Unexpected compiler version`.
-* **Visual Studio Build Tools 2022** for the Windows SDK and libraries.
+* **clang-cl** (LLVM) **19 or newer**, and a **Visual Studio 2022** toolchain
+  (Build Tools 2022 is enough) for the Windows SDK and libraries.
+* ⚠ The two are a pair. MSVC's standard library refuses a clang it predates
+  with `STL1000: Unexpected compiler version, expected Clang N or newer`, so an
+  MSVC newer than VS 2022 (`14.52`, VS 2026) needs Clang 22 or newer, which a
+  VS 2022 install's LLVM may not be. This is a toolchain pairing, not a code
+  requirement — the CI job pins the runner image for that reason.
 
 **Linux (x64):**
 

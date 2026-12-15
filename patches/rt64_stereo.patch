@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 79dfc38..6878588 100644
+index 2d1aa1a..205c28e 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -390,6 +390,9 @@ set (SOURCES
@@ -25,7 +25,7 @@ index 79dfc38..6878588 100644
  set_target_properties(rt64 PROPERTIES OUTPUT_NAME "rt64")
  set_target_properties(rt64 PROPERTIES PREFIX "")
  
-@@ -548,6 +557,7 @@ build_pixel_shader(  rt64 "src/shaders/TextureResolvePS.hlsl" "src/shaders/Textu
+@@ -549,6 +558,7 @@ build_pixel_shader(  rt64 "src/shaders/TextureResolvePS.hlsl" "src/shaders/Textu
  build_pixel_shader(  rt64 "src/shaders/TextureResolvePS.hlsl" "src/shaders/TextureResolveSamples8XPS.hlsl" "-D SAMPLES_8X")
  build_pixel_shader(  rt64 "src/shaders/VideoInterfacePS.hlsl" "src/shaders/VideoInterfacePSRegular.hlsl")
  build_pixel_shader(  rt64 "src/shaders/VideoInterfacePS.hlsl" "src/shaders/VideoInterfacePSPixel.hlsl" "-D PIXEL_ANTIALIASING")
@@ -100,7 +100,7 @@ index cc35442..3606f92 100644
          downsampleMultiplier = std::clamp<int>(downsampleMultiplier, 1, ResolutionMultiplierLimit);
          aspectTarget = std::clamp<double>(aspectTarget, 0.1f, 100.0f);
 diff --git a/src/common/rt64_user_configuration.h b/src/common/rt64_user_configuration.h
-index 4857f22..11ef868 100644
+index 4857f22..37e0d67 100644
 --- a/src/common/rt64_user_configuration.h
 +++ b/src/common/rt64_user_configuration.h
 @@ -83,6 +83,26 @@ namespace RT64 {
@@ -130,7 +130,7 @@ index 4857f22..11ef868 100644
          GraphicsAPI graphicsAPI;
          Resolution resolution;
          DisplayBuffering displayBuffering;
-@@ -102,6 +119,45 @@ namespace RT64 {
+@@ -102,6 +122,45 @@ namespace RT64 {
          HardwareResolve hardwareResolve;
          bool idleWorkActive;
          bool developerMode;
@@ -176,7 +176,7 @@ index 4857f22..11ef868 100644
  
          UserConfiguration();
          void validate();
-@@ -170,6 +226,20 @@ namespace RT64 {
+@@ -170,6 +229,20 @@ namespace RT64 {
          { UserConfiguration::HardwareResolve::Automatic, "Automatic" }
      });
  
@@ -198,22 +198,24 @@ index 4857f22..11ef868 100644
          static bool read(UserConfiguration &cfg, std::istream &stream);
          static bool write(const UserConfiguration &cfg, std::ostream &stream);
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 7de5b69..5ecd81b 100644
+index f3995b8..966b037 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
-@@ -9,7 +9,45 @@
+@@ -13,6 +13,10 @@
+ #include <cstdio>
+ #include <cstdlib>
  
- #include "rt64_workload_queue.h"
- 
-+#include <chrono>
-+#include <cstdio>
-+#include <cstdlib>
-+
 +#ifdef LEIASR_SUPPORTED
 +#   include "contrib/plume/plume_d3d12.h"
 +#endif
 +
- namespace RT64 {
+ // The BT_AUTOPAD clock (seconds since the first input poll, -1 before it), set by the game so a frame dump
+ // is timed on the same clock as BT_AUTOPAD / BT_WARP. Null = the dump times itself from its first frame.
+ extern "C" { double (*g_bt_rt64_harness_seconds)() = nullptr; }
+@@ -174,6 +178,36 @@ namespace RT64 {
+         }
+     }
+ 
 +    // TOOIE_FRAMELOG=1 writes presenttimes.csv: one row per presented frame
 +    // with the time since the previous present. Timing only.
 +    static void logPresentTime() {
@@ -247,7 +249,7 @@ index 7de5b69..5ecd81b 100644
      // PresentQueue
  
      PresentQueue::PresentQueue() {
-@@ -87,6 +125,7 @@ namespace RT64 {
+@@ -251,6 +285,7 @@ namespace RT64 {
          this->ext = ext;
  
          viRenderer = std::make_unique<VIRenderer>();
@@ -255,7 +257,7 @@ index 7de5b69..5ecd81b 100644
  
          presentThreadRunning = true;
          presentThread = new std::thread(&PresentQueue::threadLoop, this);
-@@ -344,14 +383,380 @@ namespace RT64 {
+@@ -508,9 +543,283 @@ namespace RT64 {
                  commandList->setFramebuffer(swapChainFramebuffer);
                  commandList->clearColor();
  
@@ -537,7 +539,10 @@ index 7de5b69..5ecd81b 100644
 +                    else {
 +                        viRenderer->render(renderParams);
 +                    }
-                 }
+                     if (frameDump().active()) {
+                         frameDump().record(ext.device, commandList, renderParams.texture, renderParams.textureFormat, renderParams.textureWidth, renderParams.textureHeight, uint32_t(i), uint32_t(framesToPresent));
+                     }
+@@ -518,7 +827,99 @@ namespace RT64 {
  
                  RenderHookDraw *drawHook = GetRenderHookDraw();
                  if (drawHook != nullptr) {
@@ -638,7 +643,7 @@ index 7de5b69..5ecd81b 100644
                  }
  
                  {
-@@ -401,6 +806,7 @@ namespace RT64 {
+@@ -570,6 +971,7 @@ namespace RT64 {
  
                  RenderCommandSemaphore *waitSemaphore = drawSemaphores[swapChainIndex].get();
                  presentTimestamp = Timer::current();
@@ -726,13 +731,13 @@ index 8858dac..5a4ca9e 100644
  
  #   if RT_ENABLED
 diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
-index 5a331aa..37b4291 100644
+index acaf499..07a5cc5 100644
 --- a/src/hle/rt64_workload_queue.cpp
 +++ b/src/hle/rt64_workload_queue.cpp
-@@ -7,10 +7,38 @@
- #include "common/rt64_thread.h"
+@@ -17,10 +17,38 @@ extern "C" double (*g_bt_rt64_harness_seconds)();
  
  #include "rt64_present_queue.h"
+ #include "shared/rt64_texture_copy.h"
 +#include "render/rt64_projection_processor.h"
 +#include "render/rt64_stereo_depth_sampler.h"
 +#include "render/rt64_stereo_renderer.h"
@@ -768,7 +773,7 @@ index 5a331aa..37b4291 100644
      // WorkloadQueue
  
      WorkloadQueue::WorkloadQueue() {
-@@ -139,6 +167,24 @@ namespace RT64 {
+@@ -149,6 +177,24 @@ namespace RT64 {
              if ((ext.sharedResources->swapChainWidth > 0) && (ext.sharedResources->swapChainHeight > 0)) {
                  const float derivedRatioTarget = float(ext.sharedResources->swapChainWidth) / float(ext.sharedResources->swapChainHeight);
                  workloadConfig.aspectRatioTarget = std::max(derivedRatioTarget, workloadConfig.aspectRatioSource);
@@ -793,7 +798,7 @@ index 5a331aa..37b4291 100644
              }
              else {
                  workloadConfig.aspectRatioTarget = workloadConfig.aspectRatioSource;
-@@ -292,7 +338,8 @@ namespace RT64 {
+@@ -304,7 +350,8 @@ namespace RT64 {
      void WorkloadQueue::threadRenderFrame(GameFrame &curFrame, const GameFrame &prevFrame, const WorkloadConfiguration &workloadConfig,
          const DebuggerRenderer &debuggerRenderer, const DebuggerCamera &debuggerCamera, float curFrameWeight, float prevFrameWeight,
          float deltaTimeMs, RenderTargetKey overrideTargetKey, int32_t overrideTargetFbPairIndex, RenderTarget *overrideTarget,
@@ -803,7 +808,7 @@ index 5a331aa..37b4291 100644
      {
  #   if ENABLE_HIGH_RESOLUTION_RENDERER
          std::scoped_lock<std::mutex> managerLock(ext.sharedResources->workloadMutex);
-@@ -303,7 +350,9 @@ namespace RT64 {
+@@ -315,7 +362,9 @@ namespace RT64 {
          rendererCPUProfiler.start();
  
          const bool aspectRatioAdjustment = (abs(workloadConfig.aspectRatioScale - 1.0f) > 1e-6f);
@@ -814,7 +819,7 @@ index 5a331aa..37b4291 100644
          bool uploadProjections = false;
          if (processProjections) {
              ProjectionProcessor::ProcessParams projParams;
-@@ -314,6 +363,21 @@ namespace RT64 {
+@@ -326,6 +375,21 @@ namespace RT64 {
              projParams.curFrameWeight = curFrameWeight;
              projParams.prevFrameWeight = prevFrameWeight;
              projParams.aspectRatioScale = workloadConfig.aspectRatioScale;
@@ -836,7 +841,7 @@ index 5a331aa..37b4291 100644
              projectionProcessor.process(projParams);
              projectionProcessor.upload(projParams);
              uploadProjections = true;
-@@ -639,6 +703,32 @@ namespace RT64 {
+@@ -801,6 +870,32 @@ namespace RT64 {
                      drawParams.postBlendNoise = workloadConfig.postBlendNoise;
                      drawParams.postBlendNoiseNegative = workloadConfig.postBlendNoiseNegative;
                      drawParams.maxGameCall = std::min(gameCallCountMax - gameCallCursor, fbPair.gameCallCount);
@@ -869,10 +874,10 @@ index 5a331aa..37b4291 100644
                      framebufferRenderer->addFramebuffer(drawParams);
                  }
                  
-@@ -706,6 +796,11 @@ namespace RT64 {
-             
+@@ -869,6 +938,11 @@ namespace RT64 {
              // Record all framebuffer pairs.
              uint32_t framebufferIndex = 0;
+             RenderTarget *btShadowTarget = nullptr;
 +            // The depth sampler takes at most one framebuffer pair per pass:
 +            // only the world pair carries usable depth, and every extra submit
 +            // advances the readback ring so the fetch stops lining up with the
@@ -881,7 +886,7 @@ index 5a331aa..37b4291 100644
              for (uint32_t f = 0; f < fbPairCount; f++) {
                  const FramebufferPair &fbPair = workload.fbPairs[f];
                  bool validTargets = getTargetsFromPair(f);
-@@ -805,6 +900,90 @@ namespace RT64 {
+@@ -1022,6 +1117,90 @@ namespace RT64 {
                          ext.workloadGraphicsWorker->commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(chosenTarget->texture.get(), RenderTextureLayout::SHADER_READ));
                      }
  
@@ -972,7 +977,7 @@ index 5a331aa..37b4291 100644
                      // Do the resolve if using MSAA while target override is active and we're on the correct framebuffer pair index.
                      if (usingMSAA && (overrideTarget != nullptr) && ((uint32_t)overrideTargetFbPairIndex == f)) {
                          overrideTarget->resize(ext.workloadGraphicsWorker, colorTarget->width, colorTarget->height);
-@@ -1118,7 +1297,48 @@ namespace RT64 {
+@@ -1371,7 +1550,48 @@ namespace RT64 {
  
                      int64_t renderTimeMicro = workloadTimer.elapsedMicroseconds();
                      threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, curFrameWeight, prevFrameWeight, deltaTimeMs,
@@ -1022,7 +1027,7 @@ index 5a331aa..37b4291 100644
  
                      // Add total time the frame took to render.
                      renderTimeTotalMicro += workloadTimer.elapsedMicroseconds() - renderTimeMicro;
-@@ -1152,6 +1372,9 @@ namespace RT64 {
+@@ -1405,6 +1625,9 @@ namespace RT64 {
                      framesRendered++;
                  }
  
@@ -1047,10 +1052,10 @@ index bde2f03..8dff652 100644
          void threadAdvanceBarrier();
          void threadAdvanceWorkloadId(uint64_t newWorkloadId);
 diff --git a/src/render/rt64_descriptor_sets.h b/src/render/rt64_descriptor_sets.h
-index 69a82ac..3e65122 100644
+index c133636..3147e6c 100644
 --- a/src/render/rt64_descriptor_sets.h
 +++ b/src/render/rt64_descriptor_sets.h
-@@ -674,4 +674,22 @@ namespace RT64 {
+@@ -690,4 +690,22 @@ namespace RT64 {
              }
          }
      };
@@ -1074,10 +1079,10 @@ index 69a82ac..3e65122 100644
 +    };
  };
 diff --git a/src/render/rt64_framebuffer_renderer.cpp b/src/render/rt64_framebuffer_renderer.cpp
-index ff85358..a9c829d 100644
+index cb9b764..90164a7 100644
 --- a/src/render/rt64_framebuffer_renderer.cpp
 +++ b/src/render/rt64_framebuffer_renderer.cpp
-@@ -1761,6 +1761,15 @@ namespace RT64 {
+@@ -1768,6 +1768,15 @@ namespace RT64 {
                              triangles.screenScale = { viewportRect.width / framebuffer.viewport.width, viewportRect.height / framebuffer.viewport.height };
                              triangles.screenOffset.x = halfPixelOffset.x + ((viewportRect.x + viewportRect.width / 2.0f) - halfViewportSize.x) / halfViewportSize.x;
                              triangles.screenOffset.y = halfPixelOffset.y + (halfViewportSize.y - (viewportRect.y + viewportRect.height / 2.0f)) / halfViewportSize.y;
@@ -1093,7 +1098,7 @@ index ff85358..a9c829d 100644
  
                              if (p.postBlendNoise) {
                                  // Indicate if post blend dither noise should be applied.
-@@ -1774,6 +1783,13 @@ namespace RT64 {
+@@ -1781,6 +1790,13 @@ namespace RT64 {
                          case Projection::Type::Triangle: {
                              instanceDrawCall.type = InstanceDrawCall::Type::RawTriangles;
                              triangles.indexStart = call.meshDesc.rawVertexStart;
@@ -1927,10 +1932,10 @@ index 5bc3a2a..1cdabd8 100644
          ~ProjectionProcessor();
          void setup(RenderWorker *worker);
 diff --git a/src/render/rt64_shader_library.cpp b/src/render/rt64_shader_library.cpp
-index d1c5273..30dcc86 100644
+index ee86f09..e9e1a33 100644
 --- a/src/render/rt64_shader_library.cpp
 +++ b/src/render/rt64_shader_library.cpp
-@@ -46,6 +46,7 @@
+@@ -47,6 +47,7 @@
  #include "shaders/TextureResolveSamples8XPS.hlsl.spirv.h"
  #include "shaders/VideoInterfacePSRegular.hlsl.spirv.h"
  #include "shaders/VideoInterfacePSPixel.hlsl.spirv.h"
@@ -1938,7 +1943,7 @@ index d1c5273..30dcc86 100644
  #include "shaders/FullScreenVS.hlsl.spirv.h"
  #include "shaders/Im3DVS.hlsl.spirv.h"
  #include "shaders/ComposePS.hlsl.spirv.h"
-@@ -92,6 +93,7 @@
+@@ -94,6 +95,7 @@
  #   include "shaders/TextureResolveSamples8XPS.hlsl.dxil.h"
  #   include "shaders/VideoInterfacePSRegular.hlsl.dxil.h"
  #   include "shaders/VideoInterfacePSPixel.hlsl.dxil.h"
@@ -1946,7 +1951,7 @@ index d1c5273..30dcc86 100644
  #   include "shaders/FullScreenVS.hlsl.dxil.h"
  #   include "shaders/Im3DVS.hlsl.dxil.h"
  #   include "shaders/ComposePS.hlsl.dxil.h"
-@@ -137,6 +139,7 @@
+@@ -140,6 +142,7 @@
  #   include "shaders/TextureResolveSamples8XPS.hlsl.metal.h"
  #   include "shaders/VideoInterfacePSRegular.hlsl.metal.h"
  #   include "shaders/VideoInterfacePSPixel.hlsl.metal.h"
@@ -1954,7 +1959,7 @@ index d1c5273..30dcc86 100644
  #   include "shaders/FullScreenVS.hlsl.metal.h"
  #   include "shaders/Im3DVS.hlsl.metal.h"
  #   include "shaders/ComposePS.hlsl.metal.h"
-@@ -147,6 +150,7 @@
+@@ -150,6 +153,7 @@
  
  #include "shared/rt64_fb_common.h"
  #include "shared/rt64_fb_reinterpret.h"
@@ -1962,7 +1967,7 @@ index d1c5273..30dcc86 100644
  #include "shared/rt64_texture_copy.h"
  #include "shared/rt64_video_interface.h"
  
-@@ -619,6 +623,39 @@ namespace RT64 {
+@@ -622,6 +626,39 @@ namespace RT64 {
              pipelineDesc.pipelineLayout = videoInterfacePixel.pipelineLayout.get();
              videoInterfacePixel.pipeline = device->createGraphicsPipeline(pipelineDesc);
          }
@@ -2003,10 +2008,10 @@ index d1c5273..30dcc86 100644
  
      void ShaderLibrary::setupMultisamplingShaders(RenderInterface *rhi, RenderDevice *device, const RenderMultisampling &multisampling) {
 diff --git a/src/render/rt64_shader_library.h b/src/render/rt64_shader_library.h
-index 641f3ec..b90756b 100644
+index a775a87..e51e017 100644
 --- a/src/render/rt64_shader_library.h
 +++ b/src/render/rt64_shader_library.h
-@@ -57,6 +57,11 @@ namespace RT64 {
+@@ -58,6 +58,11 @@ namespace RT64 {
          ShaderRecord videoInterfaceLinear;
          ShaderRecord videoInterfaceNearest;
          ShaderRecord videoInterfacePixel;
@@ -2925,7 +2930,7 @@ index be01701..2bd417a 100644
  };
 diff --git a/src/shaders/StereoComposePS.hlsl b/src/shaders/StereoComposePS.hlsl
 new file mode 100644
-index 0000000..9094ca5
+index 0000000..c755eb4
 --- /dev/null
 +++ b/src/shaders/StereoComposePS.hlsl
 @@ -0,0 +1,180 @@

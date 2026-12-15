@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 6b7c073..1cfbff4 100644
+index 205c28e..47dffb1 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -359,6 +359,7 @@ set (SOURCES
@@ -59,18 +59,18 @@ index 3f74ea2..3988595 100644
          void resolveShifts(std::unordered_map<uint64_t, ReplacementResolvedPath> &resolvedPathMap);
          static uint64_t stringToHash(const std::string &str);
 diff --git a/src/hle/rt64_rdp_tmem.cpp b/src/hle/rt64_rdp_tmem.cpp
-index 6051f4e..7fd4254 100644
+index e93ed21..a8c213c 100644
 --- a/src/hle/rt64_rdp_tmem.cpp
 +++ b/src/hle/rt64_rdp_tmem.cpp
-@@ -11,6 +11,7 @@
+@@ -13,6 +13,7 @@
  
  #include "common/rt64_tmem_hasher.h"
  
 +#include "rt64_rice_hash.h"
  #include "rt64_state.h"
+ #include "shared/rt64_f3d_defines.h"
  
- namespace RT64 {
-@@ -31,6 +32,11 @@ namespace RT64 {
+@@ -38,6 +39,11 @@ namespace RT64 {
          XXH3_64bits_update(&xxh3, &byteOffset, sizeof(byteOffset));
          XXH3_64bits_update(&xxh3, &byteCount, sizeof(byteCount));
          const uint64_t hash = XXH3_64bits_digest(&xxh3);
@@ -82,7 +82,7 @@ index 6051f4e..7fd4254 100644
          if (hashSet.find(hash) == hashSet.end()) {
              hashSet.insert(hash);
              textureCache->queueGPUUploadTMEM(hash, creationFrame, TMEM, RDP_TMEM_BYTES, width, height, 0, LoadTile(), false);
-@@ -52,6 +58,7 @@ namespace RT64 {
+@@ -59,6 +65,7 @@ namespace RT64 {
      uint64_t TextureManager::uploadTexture(State *state, const LoadTile &loadTile, TextureCache *textureCache, uint64_t creationFrame, uint16_t width, uint16_t height, uint32_t tlut) {
          const uint8_t *TMEM = reinterpret_cast<const uint8_t *>(state->rdp->TMEM);
          uint64_t hash = TMEMHasher::hash(TMEM, loadTile, width, height, tlut, TMEMHasher::CurrentHashVersion);
@@ -90,7 +90,7 @@ index 6051f4e..7fd4254 100644
          if (hashSet.find(hash) == hashSet.end()) {
              hashSet.insert(hash);
              textureCache->queueGPUUploadTMEM(hash, creationFrame, TMEM, RDP_TMEM_BYTES, width, height, tlut, loadTile, true);
-@@ -189,6 +196,27 @@ namespace RT64 {
+@@ -312,6 +319,27 @@ namespace RT64 {
          }
      }
  
@@ -119,7 +119,7 @@ index 6051f4e..7fd4254 100644
          for (uint64_t hash : hashes) {
              hashSet.erase(hash);
 diff --git a/src/hle/rt64_rdp_tmem.h b/src/hle/rt64_rdp_tmem.h
-index 3708220..5416d68 100644
+index f7f7307..9ba9e8e 100644
 --- a/src/hle/rt64_rdp_tmem.h
 +++ b/src/hle/rt64_rdp_tmem.h
 @@ -16,6 +16,14 @@ namespace RT64 {
@@ -454,10 +454,10 @@ index 0000000..9886f8b
 +    std::vector<std::string> riceTextureKeys(const State *state, const LoadTile &loadTile, uint16_t width, uint16_t height, uint32_t tlut);
 +};
 diff --git a/src/render/rt64_texture_cache.cpp b/src/render/rt64_texture_cache.cpp
-index 0848f3e..a153536 100644
+index fdbcdf7..04c03a2 100644
 --- a/src/render/rt64_texture_cache.cpp
 +++ b/src/render/rt64_texture_cache.cpp
-@@ -1298,6 +1298,7 @@ namespace RT64 {
+@@ -1302,6 +1302,7 @@ namespace RT64 {
              }
          }
  
@@ -465,7 +465,7 @@ index 0848f3e..a153536 100644
          for (int32_t i = int32_t(textureMap.replacementMap.fileSystemResolvedPaths.size()) - 1; i >= 0; i--) {
              const auto &fsResolvedPaths = textureMap.replacementMap.fileSystemResolvedPaths[i];
              uint32_t hashVersion = textureMap.replacementMap.fileSystemHashVersions[i];
-@@ -1306,10 +1307,20 @@ namespace RT64 {
+@@ -1310,10 +1311,20 @@ namespace RT64 {
                  if (it != fsResolvedPaths.end()) {
                      // Stop searching for replacements as soon as we find one.
                      resolvedPaths.emplace_back(it->second);
@@ -486,7 +486,7 @@ index 0848f3e..a153536 100644
      }
  
      bool TextureCache::useTexture(uint64_t hash, uint64_t submissionFrame, uint32_t &textureIndex, interop::float2 &textureScale, interop::float3 &textureDimensions, bool &textureReplaced, bool &hasMipmaps, bool &shiftedByHalf) {
-@@ -1394,6 +1405,56 @@ namespace RT64 {
+@@ -1398,6 +1409,56 @@ namespace RT64 {
          return true;
      }
  
@@ -543,7 +543,7 @@ index 0848f3e..a153536 100644
      bool TextureCache::hasReplacement(uint64_t hash) {
          std::unique_lock lock(textureMapMutex);
          const auto &resolvedPaths = textureMap.replacementMap.fileSystemResolvedPaths;
-@@ -1426,6 +1487,15 @@ namespace RT64 {
+@@ -1430,6 +1491,15 @@ namespace RT64 {
          // Clear the current set of textures that were sent to streaming threads.
          textureMap.replacementMap.fileSystemStreamSets.clear();
  
@@ -559,7 +559,7 @@ index 0848f3e..a153536 100644
          // Clear the pending replacement checks for streamed textures.
          textureMap.replacementMap.fileSystemStreamResolvedPaths.clear();
  
-@@ -1502,6 +1572,9 @@ namespace RT64 {
+@@ -1506,6 +1576,9 @@ namespace RT64 {
              }
          }
  
@@ -569,7 +569,7 @@ index 0848f3e..a153536 100644
          // Load databases and low mipmap caches from the filesystems in reverse order.
          {
              loaderCommandList->begin();
-@@ -1518,7 +1591,7 @@ namespace RT64 {
+@@ -1522,7 +1595,7 @@ namespace RT64 {
                          db = json::parse(databaseBytes.begin(), databaseBytes.end(), nullptr, true);
  
                          if (db.config.hashVersion <= TMEMHasher::CurrentHashVersion) {
@@ -578,7 +578,7 @@ index 0848f3e..a153536 100644
                              fileSystemHashVersions[i] = db.config.hashVersion;
                              knownHashVersions.insert(db.config.hashVersion);
  
-@@ -1564,6 +1637,19 @@ namespace RT64 {
+@@ -1568,6 +1641,19 @@ namespace RT64 {
          textureMap.replacementMap.fileSystemStreamSets = std::move(fileSystemStreamSets);
          textureMap.replacementMap.fileSystemStreamResolvedPaths.resize(fileSystemCount);
  
