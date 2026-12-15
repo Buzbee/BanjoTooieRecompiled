@@ -858,8 +858,9 @@ extern "C" void tooie_expand_frustum(uint8_t* rdram, recomp_context* ctx) {
     float expansion = 1.0f;
     if (ultramodern::renderer::get_graphics_config().ar_option ==
         ultramodern::renderer::AspectRatio::Expand) {
-        expansion = std::max(tooie::visibility::display_aspect_ratio() /
-                             (4.0f / 3.0f), 1.0f);
+        // RT64 widens each eye to its own shape with stereo, not the window's.
+        expansion = std::max(tooie::stereo::eye_aspect_ratio(
+                                 tooie::visibility::display_aspect_ratio()) / (4.0f / 3.0f), 1.0f);
     }
     // Stereo needs a little extra on both sides for what only one eye sees.
     expansion *= tooie::stereo::frustum_margin();

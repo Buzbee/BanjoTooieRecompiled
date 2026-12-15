@@ -35,6 +35,7 @@ namespace {
 
     // Written by the config callbacks, read by the game thread's culling hook.
     std::atomic<float> current_frustum_margin{1.0f};
+    std::atomic<uint32_t> current_mode{static_cast<uint32_t>(StereoMode::Off)};
 
     // The temporary value follows a slider while it is dragged, before Apply.
     template <typename T>
@@ -67,6 +68,7 @@ void tooie::stereo::push_config_to_renderer() {
     // Each separation point shifts each eye's projection by 0.002 of the half
     // width of the view. The margin is double that to leave some slack for the
     // lateral camera offset, which matters for nearby objects.
+    current_mode.store(static_cast<uint32_t>(mode));
     current_frustum_margin.store(mode == StereoMode::Off ? 1.0f : 1.0f + 2.0f * 0.002f * float(separation));
 
     recompui::renderer::set_stereo_config(mode, separation, convergence,
@@ -259,4 +261,15 @@ void tooie::stereo::poll_hotkeys() {
     push_config_to_renderer();
     std::fprintf(stderr, "[stereo] separation %.0f (%.1f%%) convergence %.1f hud depth %.0f%%\n",
         separation, separation * 0.2, convergence, hud_depth);
+}
+
+float tooie::stereo::eye_aspect_ratio(float display_aspect) {
+    switch (static_cast<StereoMode>(current_mode.load())) {
+        case StereoMode::Off:
+            return display_aspect;
+        case StereoMode::SideBySideFull:
+            return display_aspect * 0.5f;
+        default:
+            return std::min(display_aspect, 16.0f / 9.0f);
+    }
 }
