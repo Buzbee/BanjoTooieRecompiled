@@ -1,0 +1,16 @@
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+index 4188e96..5bd2fb0 100644
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -1160,7 +1160,10 @@ namespace RT64 {
+                         // extra submit also advances the readback ring out of
+                         // step with the copy, hence the once-per-pass guard too.
+                         const bool sampledEye = (stereoEye != StereoEye::Right);
+-                        const bool mainPass = samplerWanted && sampledEye && !stereoDepthSampledThisPass &&
++                        // Only the frame the game drew is sampled, never an in-between one (they draw into an override
++                        // target). Their depth differs from the game's, so sampling both fed the loop two alternating
++                        // series, and the convergence it applied swayed the picture on every displayed frame.
++                        const bool mainPass = samplerWanted && sampledEye && !stereoDepthSampledThisPass && (overrideTarget == nullptr) &&
+                             (depthTarget != nullptr) && (colorTarget != nullptr) &&
+                             (depthTarget->width * 2 >= colorTarget->width) &&
+                             (depthTarget->height * 2 >= colorTarget->height);
