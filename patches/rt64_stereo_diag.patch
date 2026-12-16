@@ -1,5 +1,28 @@
+diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
+index 3d1a6dd..368740a 100644
+--- a/src/hle/rt64_present_queue.cpp
++++ b/src/hle/rt64_present_queue.cpp
+@@ -8,6 +8,7 @@
+ #include "rhi/rt64_render_hooks.h"
+ 
+ #include "rt64_workload_queue.h"
++#include "render/rt64_stereo_diag.h"
+ 
+ #include <chrono>
+ #include <cstdio>
+@@ -585,6 +586,10 @@ namespace RT64 {
+                         else {
+                             rightTarget = ext.sharedResources->stereoRightColorTarget.get();
+                         }
++                        if ((stereoDiagMask() & 8u) != 0) {
++                            // TEMPORARY diagnostic (TOOIE_STEREO_DIAG & 8): the right eye shows the left eye's picture.
++                            rightTarget = nullptr;
++                        }
+                         if (rightTarget != nullptr) {
+                             const bool useRightDownsampling = (rightTarget->downsampleMultiplier > 1);
+                             if (useRightDownsampling) {
 diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
-index 4188e96..d31cdbd 100644
+index 4188e96..3a19919 100644
 --- a/src/hle/rt64_workload_queue.cpp
 +++ b/src/hle/rt64_workload_queue.cpp
 @@ -19,6 +19,7 @@ extern "C" double (*g_bt_rt64_harness_seconds)();
@@ -19,7 +42,18 @@ index 4188e96..d31cdbd 100644
          bool uploadProjections = false;
          if (processProjections) {
              ProjectionProcessor::ProcessParams projParams;
-@@ -1588,7 +1589,8 @@ namespace RT64 {
+@@ -1387,6 +1388,10 @@ namespace RT64 {
+ 
+                     const bool displayRateAboveOriginal = (workload.viOriginalRate > 0) && (workloadConfig.targetRate > workload.viOriginalRate);
+                     generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty();
++                    if ((ext.sharedResources->userConfig.stereoMode != UserConfiguration::StereoMode::Off) && ((stereoDiagMask() & 16u) != 0)) {
++                        // TEMPORARY diagnostic (TOOIE_STEREO_DIAG & 16): no in-between frames while stereo is on.
++                        generateInterpolatedFrames = false;
++                    }
+ 
+                     // Banjo-Tooie port: a change of the ORIGINAL rate no longer resets the ticks. They are counted
+                     // in a unit that does not depend on it (see kDisplayFrameTicks), so the carried fraction of a
+@@ -1588,7 +1593,8 @@ namespace RT64 {
                              rightOverride = single.get();
                              rightModifier = 0x8000u;
                          }
@@ -65,10 +99,10 @@ index 7fffaa7..0b76ad9 100644
                      projMatrix = lerpMatrix(adjustedPrevProj, curProjTransform, p.curFrameWeight);
 diff --git a/src/render/rt64_stereo_diag.h b/src/render/rt64_stereo_diag.h
 new file mode 100644
-index 0000000..a4ff022
+index 0000000..c3a5c0f
 --- /dev/null
 +++ b/src/render/rt64_stereo_diag.h
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,34 @@
 +//
 +// RT64
 +//
@@ -84,6 +118,8 @@ index 0000000..a4ff022
 +    //   1: the right eye is drawn from the current frame, with no interpolation (the left eye still is).
 +    //   2: the camera (view and projection) is not interpolated while stereo is on, in both eyes.
 +    //   4: projections are not forced on for stereo; frames the game would not otherwise process draw as in mono.
++    //   8: the right eye shows the left eye's picture (a flat image on both).
++    //  16: no in-between frames are generated while stereo is on.
 +    // Remove once the cause is found.
 +    inline uint32_t stereoDiagMask() {
 +        static const uint32_t mask = []() {
