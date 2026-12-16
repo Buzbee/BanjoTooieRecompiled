@@ -1,5 +1,5 @@
 diff --git a/src/hle/rt64_present_queue.cpp b/src/hle/rt64_present_queue.cpp
-index 3d1a6dd..368740a 100644
+index 3d1a6dd..d0bf25d 100644
 --- a/src/hle/rt64_present_queue.cpp
 +++ b/src/hle/rt64_present_queue.cpp
 @@ -8,6 +8,7 @@
@@ -10,6 +10,15 @@ index 3d1a6dd..368740a 100644
  
  #include <chrono>
  #include <cstdio>
+@@ -566,7 +567,7 @@ namespace RT64 {
+                     // where the workload couldn't run the second pass), we fall back to
+                     // binding the left texture to both slots.
+                     const auto stereoMode = ext.sharedResources->userConfig.stereoMode;
+-                    if (stereoMode != UserConfiguration::StereoMode::Off) {
++                    if ((stereoMode != UserConfiguration::StereoMode::Off) && ((stereoDiagMask() & 64u) == 0)) {
+                         RenderTexture *rightTexture = renderParams.texture;
+                         uint32_t rightTextureWidth = renderParams.textureWidth;
+                         uint32_t rightTextureHeight = renderParams.textureHeight;
 @@ -585,6 +586,10 @@ namespace RT64 {
                          else {
                              rightTarget = ext.sharedResources->stereoRightColorTarget.get();
@@ -22,7 +31,7 @@ index 3d1a6dd..368740a 100644
                              const bool useRightDownsampling = (rightTarget->downsampleMultiplier > 1);
                              if (useRightDownsampling) {
 diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
-index 4188e96..40716ad 100644
+index 4188e96..c0b6879 100644
 --- a/src/hle/rt64_workload_queue.cpp
 +++ b/src/hle/rt64_workload_queue.cpp
 @@ -19,6 +19,7 @@ extern "C" double (*g_bt_rt64_harness_seconds)();
@@ -42,6 +51,15 @@ index 4188e96..40716ad 100644
          bool uploadProjections = false;
          if (processProjections) {
              ProjectionProcessor::ProcessParams projParams;
+@@ -1160,7 +1161,7 @@ namespace RT64 {
+                         // extra submit also advances the readback ring out of
+                         // step with the copy, hence the once-per-pass guard too.
+                         const bool sampledEye = (stereoEye != StereoEye::Right);
+-                        const bool mainPass = samplerWanted && sampledEye && !stereoDepthSampledThisPass &&
++                        const bool mainPass = samplerWanted && ((stereoDiagMask() & 128u) == 0) && sampledEye && !stereoDepthSampledThisPass &&
+                             (depthTarget != nullptr) && (colorTarget != nullptr) &&
+                             (depthTarget->width * 2 >= colorTarget->width) &&
+                             (depthTarget->height * 2 >= colorTarget->height);
 @@ -1387,6 +1388,10 @@ namespace RT64 {
  
                      const bool displayRateAboveOriginal = (workload.viOriginalRate > 0) && (workloadConfig.targetRate > workload.viOriginalRate);
@@ -108,10 +126,10 @@ index 7fffaa7..0b76ad9 100644
                      projMatrix = lerpMatrix(adjustedPrevProj, curProjTransform, p.curFrameWeight);
 diff --git a/src/render/rt64_stereo_diag.h b/src/render/rt64_stereo_diag.h
 new file mode 100644
-index 0000000..3981ee0
+index 0000000..5d1e3a0
 --- /dev/null
 +++ b/src/render/rt64_stereo_diag.h
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,37 @@
 +//
 +// RT64
 +//
@@ -130,6 +148,8 @@ index 0000000..3981ee0
 +    //   8: the right eye shows the left eye's picture (a flat image on both).
 +    //  16: no in-between frames are generated while stereo is on.
 +    //  32: the right-eye pass is not run at all (use with 8, so both eyes show the left picture).
++    //  64: the stereo compose is skipped; the left eye's picture is shown as in mono.
++    // 128: the depth sampler (auto convergence) does not run.
 +    // Remove once the cause is found.
 +    inline uint32_t stereoDiagMask() {
 +        static const uint32_t mask = []() {
