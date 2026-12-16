@@ -22,7 +22,7 @@ index 3d1a6dd..368740a 100644
                              const bool useRightDownsampling = (rightTarget->downsampleMultiplier > 1);
                              if (useRightDownsampling) {
 diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
-index 4188e96..3a19919 100644
+index 4188e96..40716ad 100644
 --- a/src/hle/rt64_workload_queue.cpp
 +++ b/src/hle/rt64_workload_queue.cpp
 @@ -19,6 +19,7 @@ extern "C" double (*g_bt_rt64_harness_seconds)();
@@ -53,6 +53,15 @@ index 4188e96..3a19919 100644
  
                      // Banjo-Tooie port: a change of the ORIGINAL rate no longer resets the ticks. They are counted
                      // in a unit that does not depend on it (see kDisplayFrameTicks), so the carried fraction of a
+@@ -1559,7 +1564,7 @@ namespace RT64 {
+                     // RT64's override-target redirection is itself gated that way.
+                     const auto stereoModeWl = ext.sharedResources->userConfig.stereoMode;
+                     const bool stereoActiveWl = (stereoModeWl != UserConfiguration::StereoMode::Off);
+-                    if (stereoActiveWl && !usingMSAA && !workload.paused && !interpolationTargetKey.isEmpty()) {
++                    if (stereoActiveWl && ((stereoDiagMask() & 32u) == 0) && !usingMSAA && !workload.paused && !interpolationTargetKey.isEmpty()) {
+                         RenderTarget *rightOverride = nullptr;
+                         uint32_t rightModifier = 0;
+                         if (overrideTarget != nullptr) {
 @@ -1588,7 +1593,8 @@ namespace RT64 {
                              rightOverride = single.get();
                              rightModifier = 0x8000u;
@@ -99,10 +108,10 @@ index 7fffaa7..0b76ad9 100644
                      projMatrix = lerpMatrix(adjustedPrevProj, curProjTransform, p.curFrameWeight);
 diff --git a/src/render/rt64_stereo_diag.h b/src/render/rt64_stereo_diag.h
 new file mode 100644
-index 0000000..c3a5c0f
+index 0000000..3981ee0
 --- /dev/null
 +++ b/src/render/rt64_stereo_diag.h
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,35 @@
 +//
 +// RT64
 +//
@@ -120,6 +129,7 @@ index 0000000..c3a5c0f
 +    //   4: projections are not forced on for stereo; frames the game would not otherwise process draw as in mono.
 +    //   8: the right eye shows the left eye's picture (a flat image on both).
 +    //  16: no in-between frames are generated while stereo is on.
++    //  32: the right-eye pass is not run at all (use with 8, so both eyes show the left picture).
 +    // Remove once the cause is found.
 +    inline uint32_t stereoDiagMask() {
 +        static const uint32_t mask = []() {
