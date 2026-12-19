@@ -9,6 +9,17 @@ per-fix evidence (measured before/after, A/B switches) is in
 
 Merged since `v1.0.1` (2026-10-25): #28, #27, #22.
 
+### Save states (new Graphics option, off by default)
+
+- **Save States.** Save and load the game as in an emulator: F5 saves to the
+  current slot, F7 loads it and F6 picks the next slot (1 to 9). On a gamepad,
+  both triggers save, both bumpers load, and Back with the D-pad right picks the
+  next slot. Each slot is a file in the `savestates` folder beside the settings,
+  so it survives a restart. A state holds the game's memory, threads and clock,
+  not the game's own save file. A line in the top left corner says what
+  happened (Save State Notifications turns the ordinary ones off). The runtime
+  part is `patches/N64ModernRuntime-save-states.patch`.
+
 ### Texture packs
 
 - **`.rtz` texture packs now appear in the mod list.** The runtime only opens a

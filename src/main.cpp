@@ -63,6 +63,8 @@
 #include "rom_decompression.hpp"
 #include "stereo.hpp"
 #include "monitor.hpp"
+#include "save_states.hpp"
+#include "notices.hpp"
 #include "tooie_visibility.hpp"
 #include "tooie_camera_settings.hpp"
 #include "tooie_breegull_settings.hpp"
@@ -420,6 +422,8 @@ void update_gfx(void*) {
     recompinput::handle_events();
     tooie::stereo::poll_hotkeys();
     tooie::monitor::poll(window);
+    tooie::save_states::poll();
+    tooie::notices::update();
     tooie::breegull::sample_mapped_look();
     tooie::breegull::trace_hotkey(window);
     int width = 0, height = 0;
@@ -1064,6 +1068,7 @@ void initialize_config() {
     // Port options: stereoscopic 3D and which monitor the window uses (stereo.cpp, monitor.cpp).
     tooie::stereo::add_graphics_options(graphics);
     tooie::monitor::add_graphics_options(graphics);
+    tooie::save_states::add_graphics_options(graphics);
     recompui::config::create_controls_tab();
     tooie::camera::register_config_tab();
     tooie::breegull::register_config_tab();
@@ -1508,6 +1513,7 @@ int main(int argc, char** argv) {
 
     std::fprintf(stderr, "[tooie] step before start\n"); std::fflush(stderr);
     recomp::start(configuration);
+    tooie::save_states::wait_for_writes();
     std::fprintf(stderr, "[tooie] step after start\n"); std::fflush(stderr);
 
     if (window != nullptr) {

@@ -152,6 +152,8 @@ set(SOURCES
     ${CMAKE_SOURCE_DIR}/src/game_options.cpp
     ${CMAKE_SOURCE_DIR}/src/stereo.cpp
     ${CMAKE_SOURCE_DIR}/src/monitor.cpp
+    ${CMAKE_SOURCE_DIR}/src/save_states.cpp
+    ${CMAKE_SOURCE_DIR}/src/notices.cpp
     ${CMAKE_SOURCE_DIR}/src/test_harness.cpp
     ${CMAKE_SOURCE_DIR}/rsp/n_aspMain.cpp
     # Banjo-Tooie is a CIC-NUS-6105 cartridge: the PIF challenge/response
