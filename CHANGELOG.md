@@ -11,14 +11,17 @@ Merged since `v1.0.1` (2026-10-25): #28, #27, #22.
 
 ### Save states (new Graphics option, off by default)
 
-- **Save States.** Save and load the game as in an emulator: F5 saves to the
-  current slot, F7 loads it and F6 picks the next slot (1 to 9). On a gamepad,
-  both triggers save, both bumpers load, and Back with the D-pad right picks the
-  next slot. Each slot is a file in the `savestates` folder beside the settings,
-  so it survives a restart. A state holds the game's memory, threads and clock,
-  not the game's own save file. A line in the top left corner says what
-  happened (Save State Notifications turns the ordinary ones off). The runtime
-  part is `patches/N64ModernRuntime-save-states.patch`.
+- **Save States.** Save and load the game as in an emulator. The three actions (Save State, Load State, Next Save
+  State Slot) are in a new Hotkeys section of the Controls tab and can be rebound like any other control: F5, F7 and F6
+  on the keyboard by default, and on a gamepad both triggers save, both bumpers load, and the left stick's click with
+  the D-pad right picks the next slot (nine slots). Binding both controller slots of an action makes a two-button
+  combo, and three Graphics options (Save State Combo, Load State Combo, Next Slot Combo) choose whether a combo is
+  pressed together or by holding the first button and then pressing the second. Each slot is a file in the
+  `savestates` folder beside the settings, so it survives a restart. A state holds the game's memory, threads, clock
+  and loaded code, not the game's own save file. A line in the top left corner says what happened (Save State
+  Notifications turns the ordinary ones off). The runtime part is
+  `patches/N64ModernRuntime-save-states.patch` and `-overlays.patch`, the Controls part
+  `patches/RecompFrontend_hotkeys.patch`.
 
 ### Texture packs
 
