@@ -435,6 +435,7 @@ jobs:
           pattern: '*'
           path: package
           merge-multiple: true
+          skip-decompress: true
 
       - name: Publish the Rolling Release
         # Replaces the release and its tag at the commit that was just built.
