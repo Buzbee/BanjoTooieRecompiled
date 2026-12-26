@@ -399,23 +399,21 @@ Both are built from the same commit by the same workflow run, and published
 together. The Windows archive carries the DLLs it loads; the Linux one carries
 none, so see [Runtime dependencies](#runtime-dependencies) for what to install.
 
-|You push|You get|
+|You do|You get|
 |---|---|
-|a commit to `main`|a release for the next patch version, `v1.0.1`, `v1.0.2`, …|
-|a `v*` tag|a release for that tag, versioned exactly as the tag says|
+|push a commit to `main`|the one release, **Rolling Release** (tag `rolling`), replaced with the new build|
+|run the workflow by hand on a branch|workflow artifacts only, Windows alone unless you untick `windows_only`; nothing is published|
+|open a pull request|workflow artifacts, nothing published|
 
-The highest plain `vX.Y.Z` tag sets the base; a commit to `main` increments its
-patch. Tagging `v1.1.0` therefore makes the next branch build `v1.1.1`. Releases
-from `main` are ordinary releases, not pre-releases, so **`releases/latest` is
-always the newest build**. Pull requests build and upload a workflow artifact
-but publish nothing.
+There are no version tags to push. Each file is uploaded as it is, so an
+artifact is the zip itself, not a zip around it.
 
-The version a release is built as is stamped into the executable, and the
-launcher shows it in the bottom-left corner (`v1.0.1`). A local build, which has
-no stamp, reports `1.0.0`. The workflow passes it in as the
-`BT_VERSION` environment variable, which `CMakeLists.txt` turns into a define;
-a tag that is not `vMAJOR.MINOR.PATCH` is rejected before anything is built,
-because the game refuses to start on a version string it cannot parse.
+The version a build reports is stamped into the executable, and the launcher
+shows it in the bottom-left corner: the highest plain `vX.Y.Z` tag (`1.0.0` with
+none) plus the commit, as `1.0.0+abc1234`. A local build, which has no stamp,
+reports `1.0.0`. The workflow passes it in as the `BT_VERSION` environment
+variable, which `CMakeLists.txt` turns into a define; the game refuses to start
+on a version string it cannot parse, so the workflow checks it before building.
 
 ## Repository Layout
 
